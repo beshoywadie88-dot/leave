@@ -248,7 +248,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold mb-1 text-gray-600 dark:text-gray-400">أيام الإجازات الأسبوعية/الشهرية المقررة</label>
+                        <label class="block text-xs font-semibold mb-1 text-gray-600 dark:text-gray-400">أيام الإجازات الشهرية المقررة</label>
                         <input type="number" id="empOffDays" min="0" max="15" value="4" required class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
                     </div>
 
@@ -685,6 +685,21 @@
         const CLOUD_DATA_PATH = 'glitch_cafe_data/v1';
         let cloudSyncRef = null;
         let isApplyingRemoteUpdate = false;
+
+        /* ================= PERIOD & MONTHS HELPER ================= */
+        function getMonthsMultiplier(dateFrom, dateTo) {
+            if (!dateFrom || !dateTo) return 1;
+            const start = new Date(dateFrom + 'T00:00:00');
+            const end = new Date(dateTo + 'T00:00:00');
+            if (isNaN(start) || isNaN(end) || end < start) return 1;
+
+            const monthsDiff =
+                (end.getFullYear() - start.getFullYear()) * 12 +
+                (end.getMonth() - start.getMonth()) +
+                1;
+
+            return Math.max(1, monthsDiff);
+        }
 
         /* ================= UI NOTIFICATIONS & MODALS ================= */
         let toastTimeout = null;
@@ -1139,7 +1154,7 @@
 
             const empLogs = appData.logs.filter(l => {
                 if (l.empId !== empId) return false;
-                const d = new Date(l.date);
+                const d = new Date(l.date + 'T00:00:00');
                 return d.getFullYear() === year && d.getMonth() === month;
             });
 
@@ -1238,10 +1253,11 @@
             }
 
             const daysCount = datesList.length;
+            const monthsMultiplier = getMonthsMultiplier(dateFrom, dateTo);
 
             if (infoBar) {
                 infoBar.innerHTML = `
-                    <span><i class="fa-solid fa-calendar-days text-glitch-purple ml-1"></i> الفترة المحددة: من <span class="text-glitch-purple dark:text-glitch-neon">${dateFrom}</span> إلى <span class="text-glitch-purple dark:text-glitch-neon">${dateTo}</span> (${daysCount} يوم)</span>
+                    <span><i class="fa-solid fa-calendar-days text-glitch-purple ml-1"></i> الفترة المحددة: من <span class="text-glitch-purple dark:text-glitch-neon">${dateFrom}</span> إلى <span class="text-glitch-purple dark:text-glitch-neon">${dateTo}</span> (${daysCount} يوم / ${monthsMultiplier} ${monthsMultiplier === 1 ? 'شهر' : 'أشهر'})</span>
                     <span><i class="fa-solid fa-store text-glitch-pink ml-1"></i> جليتش بلايستيشن وكافيه</span>
                 `;
             }
@@ -1269,7 +1285,7 @@
             activeEmployees.forEach((emp, idx) => {
                 const salary = Number(emp.salary || 0);
                 const dailyHours = Number(emp.dailyHours || 8);
-                const offDaysQuota = Number(emp.offDays || 0);
+                const offDaysQuota = Number(emp.offDays || 0) * monthsMultiplier;
                 const dailyRate = salary / 30;
                 const hourlyRate = salary / (30 * dailyHours);
 
@@ -1309,7 +1325,6 @@
                 const empTotalDeductions = deficitVal + absentDedVal + manualDeduction;
                 const empTotalAdvances = manualAdvance;
 
-                // Full base salary + bonuses - deductions - advances (absence is already inside deductions)
                 const empNetPayable = Math.max(0, salary + empTotalBonus - empTotalDeductions - empTotalAdvances);
 
                 const rSalary = Math.round(salary);
@@ -1670,15 +1685,15 @@
 
             tbody.innerHTML = '';
 
-            if (!dateFrom || !dateTo) {
+            if (!dateFrom || !dateTo || dateFrom > dateTo) {
                 tbody.innerHTML = `<tr><td colspan="9" class="text-center p-4 text-gray-400">حدد الفترة الزمنية أولاً</td></tr>`;
                 return;
             }
 
             const targetEmps = (empId === 'ALL') ? appData.employees : appData.employees.filter(e => e.id === empId);
 
-            const startDate = new Date(dateFrom);
-            const endDate = new Date(dateTo);
+            const startDate = new Date(dateFrom + 'T00:00:00');
+            const endDate = new Date(dateTo + 'T00:00:00');
             const datesList = [];
 
             for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
@@ -1688,11 +1703,14 @@
                 datesList.push(`${yyyy}-${mm}-${dd}`);
             }
 
+            const monthsMultiplier = getMonthsMultiplier(dateFrom, dateTo);
+
             let rowsHtml = '';
 
             targetEmps.forEach(emp => {
                 const hourlyRate = emp.salary / (30 * emp.dailyHours);
                 const dailyRate = emp.salary / 30;
+                const periodOffDaysQuota = Number(emp.offDays || 0) * monthsMultiplier;
                 let usedOffDays = 0;
 
                 datesList.forEach(dStr => {
@@ -1705,6 +1723,7 @@
 
                     const isPresent = !!attLog;
                     let extraNotes = [];
+                    let isPaidOffDay = false;
 
                     if (isPresent) {
                         const diff = attLog.hoursWorked - emp.dailyHours;
@@ -1714,8 +1733,9 @@
                             dedSum += Math.round(Math.abs(diff) * hourlyRate);
                         }
                     } else {
-                        if (usedOffDays < emp.offDays) {
+                        if (usedOffDays < periodOffDaysQuota) {
                             usedOffDays++;
+                            isPaidOffDay = true;
                             extraNotes.push("إجازة رسمية مدفوعة");
                         } else {
                             dedSum += Math.round(dailyRate);
@@ -1725,7 +1745,7 @@
 
                     const statusBadge = isPresent 
                         ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/10 text-emerald-500">حضور</span>`
-                        : (usedOffDays <= emp.offDays && !isPresent && extraNotes.includes("إجازة رسمية مدفوعة")
+                        : (isPaidOffDay
                             ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-500/10 text-blue-500">إجازة</span>`
                             : `<span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/10 text-rose-500">غياب بالخصم</span>`);
 
@@ -1958,8 +1978,8 @@
             const emp = appData.employees.find(e => e.id === empId);
             if (!emp) return;
 
-            const startDate = new Date(dateFrom);
-            const endDate = new Date(dateTo);
+            const startDate = new Date(dateFrom + 'T00:00:00');
+            const endDate = new Date(dateTo + 'T00:00:00');
             const datesList = [];
 
             for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
@@ -1970,6 +1990,7 @@
             }
 
             const totalDaysInPeriod = datesList.length;
+            const monthsMultiplier = getMonthsMultiplier(dateFrom, dateTo);
 
             const hourlyRate = emp.salary / (30 * emp.dailyHours);
             let totalOvertimeHours = 0;
@@ -2053,7 +2074,7 @@
             });
 
             const absentDaysCount = totalDaysInPeriod - workedDaysCount;
-            const allowedOffDays = Math.min(absentDaysCount, emp.offDays);
+            const allowedOffDays = Math.min(absentDaysCount, Number(emp.offDays || 0) * monthsMultiplier);
             const excessUnpaidAbsentDays = Math.max(0, absentDaysCount - allowedOffDays);
 
             const dailyRate = emp.salary / 30;
