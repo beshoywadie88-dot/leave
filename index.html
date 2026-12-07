@@ -57,21 +57,35 @@
 
         /* Thermal Printer 80mm Styling Specs */
         @media print {
+            @page {
+                size: 80mm auto;
+                margin: 0;
+            }
+            html, body {
+                height: auto !important;
+                overflow: visible !important;
+                background: #fff !important;
+            }
             body * {
                 visibility: hidden;
             }
             #receipt-print-area, #receipt-print-area * {
                 visibility: visible;
+                overflow: visible !important;
+                max-height: none !important;
             }
             #receipt-print-area {
                 position: absolute;
                 left: 0;
                 top: 0;
                 width: 80mm !important;
+                height: auto !important;
                 margin: 0 !important;
-                padding: 5px !important;
+                padding: 4mm 3mm !important;
                 color: #000 !important;
                 background: #fff !important;
+                box-shadow: none !important;
+                border: none !important;
             }
             .no-print {
                 display: none !important;
@@ -701,6 +715,19 @@
             return Math.max(1, monthsDiff);
         }
 
+        function getDatesList(dateFrom, dateTo) {
+            const startDate = new Date(dateFrom + 'T00:00:00');
+            const endDate = new Date(dateTo + 'T00:00:00');
+            const datesList = [];
+            for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+                const yyyy = d.getFullYear();
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                datesList.push(`${yyyy}-${mm}-${dd}`);
+            }
+            return datesList;
+        }
+
         /* ================= UI NOTIFICATIONS & MODALS ================= */
         let toastTimeout = null;
         function showToast(message, type = 'success') {
@@ -1211,6 +1238,98 @@
             }
         }
 
+        /* ================= SHARED EMPLOYEE PERIOD CALCULATION (PER-MONTH OFF DAYS) ================= */
+        function computeEmployeePeriodSummary(emp, datesList) {
+            const salary = Number(emp.salary || 0);
+            const dailyHours = Number(emp.dailyHours || 8);
+            const monthlyOffQuota = Number(emp.offDays || 0);
+            const dailyRate = salary / 30;
+            const hourlyRate = salary / (30 * dailyHours);
+
+            const monthsSet = new Set(datesList.map(d => d.slice(0, 7)));
+            const monthsCount = Math.max(1, monthsSet.size);
+            const periodBaseSalary = salary * monthsCount;
+
+            let workedDays = 0;
+            let paidOffDays = 0;
+            let unpaidAbsentDays = 0;
+            let actualWorkedHours = 0;
+            let overtimeHours = 0;
+            let deficitHours = 0;
+            let manualBonus = 0;
+            let manualDeduction = 0;
+            let manualAdvance = 0;
+
+            // Track paid off days separately for each calendar month (YYYY-MM)
+            const usedOffDaysByMonth = {};
+
+            datesList.forEach(dStr => {
+                const monthKey = dStr.slice(0, 7);
+                if (usedOffDaysByMonth[monthKey] === undefined) {
+                    usedOffDaysByMonth[monthKey] = 0;
+                }
+
+                const dayLogs = appData.logs.filter(l => l.empId === emp.id && l.date === dStr);
+                const attLog = dayLogs.find(l => l.type === 'attendance');
+
+                manualBonus += dayLogs.filter(l => l.type === 'bonus').reduce((s, l) => s + Number(l.amount || 0), 0);
+                manualDeduction += dayLogs.filter(l => l.type === 'deduction').reduce((s, l) => s + Number(l.amount || 0), 0);
+                manualAdvance += dayLogs.filter(l => l.type === 'advance').reduce((s, l) => s + Number(l.amount || 0), 0);
+
+                if (attLog) {
+                    workedDays++;
+                    const hrs = Number(attLog.hoursWorked || 0);
+                    actualWorkedHours += hrs;
+                    const diff = hrs - dailyHours;
+                    if (diff > 0) overtimeHours += diff;
+                    else if (diff < 0) deficitHours += Math.abs(diff);
+                } else {
+                    if (usedOffDaysByMonth[monthKey] < monthlyOffQuota) {
+                        usedOffDaysByMonth[monthKey]++;
+                        paidOffDays++;
+                    } else {
+                        unpaidAbsentDays++;
+                    }
+                }
+            });
+
+            // Required work hours = (total days in period - paid off days) * dailyHours
+            const requiredWorkDays = Math.max(0, datesList.length - paidOffDays);
+            const requiredWorkHours = requiredWorkDays * dailyHours;
+
+            const overtimeVal = overtimeHours * hourlyRate;
+            const deficitVal = deficitHours * hourlyRate;
+            const absentDedVal = unpaidAbsentDays * dailyRate;
+
+            const totalBonus = overtimeVal + manualBonus;
+            const totalDeductions = deficitVal + absentDedVal + manualDeduction;
+            const totalAdvances = manualAdvance;
+            const basePlusBonus = periodBaseSalary + totalBonus;
+            const netPayable = Math.max(0, basePlusBonus - totalDeductions - totalAdvances);
+
+            return {
+                monthsCount,
+                periodBaseSalary,
+                workedDays,
+                paidOffDays,
+                unpaidAbsentDays,
+                requiredWorkHours,
+                actualWorkedHours,
+                overtimeHours,
+                deficitHours,
+                overtimeVal,
+                deficitVal,
+                absentDedVal,
+                manualBonus,
+                manualDeduction,
+                totalBonus,
+                totalDeductions,
+                totalAdvances,
+                basePlusBonus,
+                netPayable
+            };
+        }
+
         /* ================= PAYROLL VALUE ANALYTICS ================= */
         function renderPayrollAnalytics() {
             const container = document.getElementById('payrollMetricsContainer');
@@ -1241,17 +1360,7 @@
                 return;
             }
 
-            const startDate = new Date(dateFrom + 'T00:00:00');
-            const endDate = new Date(dateTo + 'T00:00:00');
-            const datesList = [];
-
-            for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-                const yyyy = d.getFullYear();
-                const mm = String(d.getMonth() + 1).padStart(2, '0');
-                const dd = String(d.getDate()).padStart(2, '0');
-                datesList.push(`${yyyy}-${mm}-${dd}`);
-            }
-
+            const datesList = getDatesList(dateFrom, dateTo);
             const daysCount = datesList.length;
             const monthsMultiplier = getMonthsMultiplier(dateFrom, dateTo);
 
@@ -1272,9 +1381,7 @@
                 ? appData.employees.filter(e => activeEmpIdsInRange.has(e.id))
                 : appData.employees;
 
-            const activeMonthlySalariesTotal = activeEmployees.reduce((sum, emp) => sum + Number(emp.salary || 0), 0);
-
-            let sumMonthlySalaries = 0;
+            let sumPeriodSalaries = 0;
             let sumAllBonuses = 0;
             let sumAllDeductions = 0;
             let sumAllAdvances = 0;
@@ -1283,57 +1390,15 @@
             let rowsHtml = '';
 
             activeEmployees.forEach((emp, idx) => {
-                const salary = Number(emp.salary || 0);
-                const dailyHours = Number(emp.dailyHours || 8);
-                const offDaysQuota = Number(emp.offDays || 0) * monthsMultiplier;
-                const dailyRate = salary / 30;
-                const hourlyRate = salary / (30 * dailyHours);
+                const summary = computeEmployeePeriodSummary(emp, datesList);
 
-                let workedDays = 0;
-                let overtimeHours = 0;
-                let deficitHours = 0;
-                let manualBonus = 0;
-                let manualDeduction = 0;
-                let manualAdvance = 0;
+                const rSalary = Math.round(summary.periodBaseSalary);
+                const rBonus = Math.round(summary.totalBonus);
+                const rDeduction = Math.round(summary.totalDeductions);
+                const rAdvance = Math.round(summary.totalAdvances);
+                const rNet = Math.round(summary.netPayable);
 
-                datesList.forEach(dStr => {
-                    const dayLogs = appData.logs.filter(l => l.empId === emp.id && l.date === dStr);
-                    const attLog = dayLogs.find(l => l.type === 'attendance');
-
-                    manualBonus += dayLogs.filter(l => l.type === 'bonus').reduce((s, l) => s + Number(l.amount || 0), 0);
-                    manualDeduction += dayLogs.filter(l => l.type === 'deduction').reduce((s, l) => s + Number(l.amount || 0), 0);
-                    manualAdvance += dayLogs.filter(l => l.type === 'advance').reduce((s, l) => s + Number(l.amount || 0), 0);
-
-                    if (attLog) {
-                        workedDays++;
-                        const hrs = Number(attLog.hoursWorked || 0);
-                        const diff = hrs - dailyHours;
-                        if (diff > 0) overtimeHours += diff;
-                        else if (diff < 0) deficitHours += Math.abs(diff);
-                    }
-                });
-
-                const absentDays = Math.max(0, daysCount - workedDays);
-                const allowedOffDays = Math.min(absentDays, offDaysQuota);
-                const unpaidAbsentDays = Math.max(0, absentDays - allowedOffDays);
-
-                const overtimeVal = overtimeHours * hourlyRate;
-                const deficitVal = deficitHours * hourlyRate;
-                const absentDedVal = unpaidAbsentDays * dailyRate;
-
-                const empTotalBonus = overtimeVal + manualBonus;
-                const empTotalDeductions = deficitVal + absentDedVal + manualDeduction;
-                const empTotalAdvances = manualAdvance;
-
-                const empNetPayable = Math.max(0, salary + empTotalBonus - empTotalDeductions - empTotalAdvances);
-
-                const rSalary = Math.round(salary);
-                const rBonus = Math.round(empTotalBonus);
-                const rDeduction = Math.round(empTotalDeductions);
-                const rAdvance = Math.round(empTotalAdvances);
-                const rNet = Math.round(empNetPayable);
-
-                sumMonthlySalaries += rSalary;
+                sumPeriodSalaries += rSalary;
                 sumAllBonuses += rBonus;
                 sumAllDeductions += rDeduction;
                 sumAllAdvances += rAdvance;
@@ -1359,7 +1424,7 @@
                     <td colspan="2" class="p-3.5 text-sm font-black text-glitch-purple dark:text-glitch-neon">
                         <i class="fa-solid fa-sigma ml-1"></i> الإجمالي الكلي (${activeEmployees.length} موظف)
                     </td>
-                    <td class="p-3.5 text-sm font-black">${sumMonthlySalaries.toLocaleString()} ج.م</td>
+                    <td class="p-3.5 text-sm font-black">${sumPeriodSalaries.toLocaleString()} ج.م</td>
                     <td class="p-3.5 text-sm font-black text-emerald-500">+${sumAllBonuses.toLocaleString()} ج.م</td>
                     <td class="p-3.5 text-sm font-black text-rose-500">-${sumAllDeductions.toLocaleString()} ج.م</td>
                     <td class="p-3.5 text-sm font-black text-amber-500">-${sumAllAdvances.toLocaleString()} ج.م</td>
@@ -1367,15 +1432,15 @@
                 </tr>
             `;
 
-            const roundedActiveMonthly = Math.round(activeMonthlySalariesTotal);
+            const roundedActiveBase = sumPeriodSalaries;
             const roundedPayable = sumAllNetRemaining;
-            const netDiff = roundedPayable - roundedActiveMonthly;
-            const ratePercent = roundedActiveMonthly > 0 ? ((netDiff / roundedActiveMonthly) * 100) : 0;
+            const netDiff = roundedPayable - roundedActiveBase;
+            const ratePercent = roundedActiveBase > 0 ? ((netDiff / roundedActiveBase) * 100) : 0;
 
             container.innerHTML = `
                 <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-glitch-darkBorder">
-                    <span class="text-xs text-gray-500">إجمالي مرتبات الموظفين الشغالين (الأساسي)</span>
-                    <p class="text-xl font-black text-glitch-purple dark:text-glitch-neon mt-1">${roundedActiveMonthly.toLocaleString()} ج.م</p>
+                    <span class="text-xs text-gray-500">إجمالي مرتبات الموظفين الشغالين (الأساسي للفترة)</span>
+                    <p class="text-xl font-black text-glitch-purple dark:text-glitch-neon mt-1">${roundedActiveBase.toLocaleString()} ج.م</p>
                     <span class="text-[11px] text-gray-400 mt-1 block">عدد الموظفين الشغالين: ${activeEmployees.length} من ${appData.employees.length}</span>
                 </div>
 
@@ -1390,7 +1455,7 @@
                     <p class="text-xl font-black ${netDiff >= 0 ? 'text-emerald-500' : 'text-rose-500'} mt-1" dir="ltr">
                         ${netDiff >= 0 ? '+' : ''}${netDiff.toLocaleString()} ج.م (${ratePercent >= 0 ? '+' : ''}${ratePercent.toFixed(1)}%)
                     </p>
-                    <span class="text-[11px] text-gray-400 mt-1 block">إجمالي المرتبات الأساسية: ${roundedActiveMonthly.toLocaleString()} ج.م</span>
+                    <span class="text-[11px] text-gray-400 mt-1 block">إجمالي المرتبات الأساسية: ${roundedActiveBase.toLocaleString()} ج.م</span>
                 </div>
             `;
 
@@ -1691,29 +1756,24 @@
             }
 
             const targetEmps = (empId === 'ALL') ? appData.employees : appData.employees.filter(e => e.id === empId);
-
-            const startDate = new Date(dateFrom + 'T00:00:00');
-            const endDate = new Date(dateTo + 'T00:00:00');
-            const datesList = [];
-
-            for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-                const yyyy = d.getFullYear();
-                const mm = String(d.getMonth() + 1).padStart(2, '0');
-                const dd = String(d.getDate()).padStart(2, '0');
-                datesList.push(`${yyyy}-${mm}-${dd}`);
-            }
-
-            const monthsMultiplier = getMonthsMultiplier(dateFrom, dateTo);
+            const datesList = getDatesList(dateFrom, dateTo);
 
             let rowsHtml = '';
 
             targetEmps.forEach(emp => {
                 const hourlyRate = emp.salary / (30 * emp.dailyHours);
                 const dailyRate = emp.salary / 30;
-                const periodOffDaysQuota = Number(emp.offDays || 0) * monthsMultiplier;
-                let usedOffDays = 0;
+                const monthlyOffQuota = Number(emp.offDays || 0);
+
+                // Reset off-days counter for each calendar month (YYYY-MM)
+                const usedOffDaysByMonth = {};
 
                 datesList.forEach(dStr => {
+                    const monthKey = dStr.slice(0, 7);
+                    if (usedOffDaysByMonth[monthKey] === undefined) {
+                        usedOffDaysByMonth[monthKey] = 0;
+                    }
+
                     const dayLogs = appData.logs.filter(l => l.empId === emp.id && l.date === dStr);
                     const attLog = dayLogs.find(l => l.type === 'attendance');
 
@@ -1733,8 +1793,8 @@
                             dedSum += Math.round(Math.abs(diff) * hourlyRate);
                         }
                     } else {
-                        if (usedOffDays < periodOffDaysQuota) {
-                            usedOffDays++;
+                        if (usedOffDaysByMonth[monthKey] < monthlyOffQuota) {
+                            usedOffDaysByMonth[monthKey]++;
                             isPaidOffDay = true;
                             extraNotes.push("إجازة رسمية مدفوعة");
                         } else {
@@ -1778,11 +1838,12 @@
             renderComprehensiveReport();
 
             const empSelect = document.getElementById('reportEmpSelect');
+            const empId = empSelect.value;
             const empName = empSelect.options[empSelect.selectedIndex] ? empSelect.options[empSelect.selectedIndex].text : 'جميع الموظفين';
             const dateFrom = document.getElementById('reportDateFrom').value;
             const dateTo = document.getElementById('reportDateTo').value;
 
-            if (!dateFrom || !dateTo) {
+            if (!dateFrom || !dateTo || dateFrom > dateTo) {
                 showToast('يرجى تحديد الفترة الزمنية أولاً قبل التصدير', 'error');
                 return;
             }
@@ -1795,13 +1856,34 @@
                 return;
             }
 
+            const datesList = getDatesList(dateFrom, dateTo);
+            const targetEmps = (empId === 'ALL') ? appData.employees : appData.employees.filter(e => e.id === empId);
+
+            // Compute financial & hours summary accurately for selected employee(s)
+            let aggRequiredHours = 0;
+            let aggActualHours = 0;
+            let aggBaseSalary = 0;
+            let aggBonus = 0;
+            let aggDeductions = 0;
+            let aggAdvances = 0;
+            let aggBasePlusBonus = 0;
+            let aggNetPayable = 0;
+
+            targetEmps.forEach(emp => {
+                const s = computeEmployeePeriodSummary(emp, datesList);
+                aggRequiredHours += s.requiredWorkHours;
+                aggActualHours += s.actualWorkedHours;
+                aggBaseSalary += Math.round(s.periodBaseSalary);
+                aggBonus += Math.round(s.totalBonus);
+                aggDeductions += Math.round(s.totalDeductions);
+                aggAdvances += Math.round(s.totalAdvances);
+                aggBasePlusBonus += Math.round(s.basePlusBonus);
+                aggNetPayable += Math.round(s.netPayable);
+            });
+
             let presentCount = 0;
             let offCount = 0;
             let absentCount = 0;
-            let totalHours = 0;
-            let totalBonus = 0;
-            let totalDed = 0;
-            let totalAdv = 0;
 
             let cleanRowsHtml = '';
             rows.forEach((tr, idx) => {
@@ -1822,18 +1904,6 @@
                 else if (statusText.includes('إجازة')) offCount++;
                 else if (statusText.includes('غياب')) absentCount++;
 
-                const hVal = parseFloat(hoursText);
-                if (!isNaN(hVal)) totalHours += hVal;
-
-                const bVal = parseFloat(bonusText.replace(/[^0-9.]/g, ''));
-                if (!isNaN(bVal)) totalBonus += bVal;
-
-                const dVal = parseFloat(dedText.replace(/[^0-9.]/g, ''));
-                if (!isNaN(dVal)) totalDed += dVal;
-
-                const aVal = parseFloat(advText.replace(/[^0-9.]/g, ''));
-                if (!isNaN(aVal)) totalAdv += aVal;
-
                 let statusColor = '#059669';
                 let statusBg = '#ecfdf5';
                 if (statusText.includes('إجازة')) {
@@ -1848,17 +1918,17 @@
 
                 cleanRowsHtml += `
                     <tr style="background-color: ${rowBg}; border-bottom: 1px solid #e2e8f0;">
-                        <td style="padding: 7px 6px; font-weight: 600; white-space: nowrap;">${dText}</td>
-                        <td style="padding: 7px 6px; font-weight: 700;">${eText}</td>
-                        <td style="padding: 7px 6px;">
+                        <td style="padding: 6px 5px; font-weight: 600; white-space: nowrap;">${dText}</td>
+                        <td style="padding: 6px 5px; font-weight: 700;">${eText}</td>
+                        <td style="padding: 6px 5px;">
                             <span style="background:${statusBg}; color:${statusColor}; padding:2px 6px; border-radius:4px; font-weight:700; font-size:10px;">${statusText}</span>
                         </td>
-                        <td style="padding: 7px 6px; direction: ltr; text-align: right;">${timesText}</td>
-                        <td style="padding: 7px 6px; font-weight: 700;">${hoursText}</td>
-                        <td style="padding: 7px 6px; color: #059669; font-weight: 700;">${bonusText}</td>
-                        <td style="padding: 7px 6px; color: #e11d48; font-weight: 700;">${dedText}</td>
-                        <td style="padding: 7px 6px; color: #d97706; font-weight: 700;">${advText}</td>
-                        <td style="padding: 7px 6px; color: #475569; font-size: 10px;">${notesText}</td>
+                        <td style="padding: 6px 5px; direction: ltr; text-align: right;">${timesText}</td>
+                        <td style="padding: 6px 5px; font-weight: 700;">${hoursText}</td>
+                        <td style="padding: 6px 5px; color: #059669; font-weight: 700;">${bonusText}</td>
+                        <td style="padding: 6px 5px; color: #e11d48; font-weight: 700;">${dedText}</td>
+                        <td style="padding: 6px 5px; color: #d97706; font-weight: 700;">${advText}</td>
+                        <td style="padding: 6px 5px; color: #475569; font-size: 10px;">${notesText}</td>
                     </tr>
                 `;
             });
@@ -1871,7 +1941,7 @@
                 font-family: 'Cairo', sans-serif;
                 background: #ffffff;
                 color: #0f172a;
-                padding: 20px;
+                padding: 18px;
                 width: 100%;
                 box-sizing: border-box;
                 direction: rtl;
@@ -1879,9 +1949,9 @@
             `;
 
             pdfContainer.innerHTML = `
-                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #7c3aed; padding-bottom: 12px; margin-bottom: 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #7c3aed; padding-bottom: 10px; margin-bottom: 12px;">
                     <div>
-                        <h1 style="margin: 0; font-size: 20px; font-weight: 900; color: #7c3aed;">جليتش بلايستيشن وكافيه</h1>
+                        <h1 style="margin: 0; font-size: 19px; font-weight: 900; color: #7c3aed;">جليتش بلايستيشن وكافيه</h1>
                         <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b; font-weight: 600;">التقرير الشامل للحضور والانصراف والحركات المالية</p>
                     </div>
                     <div style="text-align: left; font-size: 11px; color: #334155;">
@@ -1891,37 +1961,58 @@
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px;">
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px;">
+                <!-- Row 1: Attendance & Work Hours Summary -->
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px;">
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px;">
                         <div style="font-size: 10px; color: #64748b; font-weight: 600;">الحضور / الإجازات / الغياب</div>
-                        <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-top: 2px;">${presentCount} حضور | ${offCount} إجازة | ${absentCount} غياب</div>
+                        <div style="font-size: 11px; font-weight: 800; color: #0f172a; margin-top: 2px;">${presentCount} حضور | ${offCount} إجازة | ${absentCount} غياب</div>
                     </div>
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px;">
-                        <div style="font-size: 10px; color: #64748b; font-weight: 600;">إجمالي ساعات العمل</div>
-                        <div style="font-size: 13px; font-weight: 800; color: #7c3aed; margin-top: 2px;">${totalHours.toFixed(1)} ساعة</div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px;">
+                        <div style="font-size: 10px; color: #64748b; font-weight: 600;">إجمالي ساعات العمل المطلوبة</div>
+                        <div style="font-size: 13px; font-weight: 800; color: #334155; margin-top: 2px;">${aggRequiredHours.toFixed(1)} ساعة</div>
                     </div>
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px;">
-                        <div style="font-size: 10px; color: #64748b; font-weight: 600;">إجمالي البونص (+)</div>
-                        <div style="font-size: 13px; font-weight: 800; color: #059669; margin-top: 2px;">+${totalBonus.toLocaleString()} ج.م</div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px;">
+                        <div style="font-size: 10px; color: #64748b; font-weight: 600;">إجمالي ساعات العمل الفعلية</div>
+                        <div style="font-size: 13px; font-weight: 800; color: #7c3aed; margin-top: 2px;">${aggActualHours.toFixed(1)} ساعة</div>
                     </div>
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px;">
-                        <div style="font-size: 10px; color: #64748b; font-weight: 600;">الخصومات والسلف (-)</div>
-                        <div style="font-size: 12px; font-weight: 800; color: #e11d48; margin-top: 2px;">خصم: -${totalDed.toLocaleString()} | سلف: -${totalAdv.toLocaleString()}</div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px;">
+                        <div style="font-size: 10px; color: #64748b; font-weight: 600;">المرتب الأساسي (للفترة)</div>
+                        <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 2px;">${aggBaseSalary.toLocaleString()} ج.م</div>
+                    </div>
+                </div>
+
+                <!-- Row 2: Financial & Net Payable Summary -->
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px;">
+                    <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 7px 10px;">
+                        <div style="font-size: 10px; color: #065f46; font-weight: 700;">إجمالي البونص والحوافز (+)</div>
+                        <div style="font-size: 13px; font-weight: 800; color: #059669; margin-top: 2px;">+${aggBonus.toLocaleString()} ج.م</div>
+                    </div>
+                    <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 7px 10px;">
+                        <div style="font-size: 10px; color: #1e40af; font-weight: 700;">المرتب الأساسي + البونص والحوافز</div>
+                        <div style="font-size: 13px; font-weight: 800; color: #1d4ed8; margin-top: 2px;">${aggBasePlusBonus.toLocaleString()} ج.م</div>
+                    </div>
+                    <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 8px; padding: 7px 10px;">
+                        <div style="font-size: 10px; color: #9f1239; font-weight: 700;">الخصومات والسلف (-)</div>
+                        <div style="font-size: 11px; font-weight: 800; color: #e11d48; margin-top: 2px;">خصم: -${aggDeductions.toLocaleString()} | سلفة: -${aggAdvances.toLocaleString()}</div>
+                    </div>
+                    <div style="background: #f5f3ff; border: 2px solid #7c3aed; border-radius: 8px; padding: 7px 10px;">
+                        <div style="font-size: 10px; color: #5b21b6; font-weight: 800;">الباقي المستحق النهائي</div>
+                        <div style="font-size: 14px; font-weight: 900; color: #7c3aed; margin-top: 2px;">${aggNetPayable.toLocaleString()} ج.م</div>
                     </div>
                 </div>
 
                 <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: right;">
                     <thead>
                         <tr style="background-color: #7c3aed; color: #ffffff;">
-                            <th style="padding: 8px 6px; font-weight: 700;">التاريخ</th>
-                            <th style="padding: 8px 6px; font-weight: 700;">الموظف</th>
-                            <th style="padding: 8px 6px; font-weight: 700;">الحالة</th>
-                            <th style="padding: 8px 6px; font-weight: 700;">حضور / انصراف</th>
-                            <th style="padding: 8px 6px; font-weight: 700;">ساعات العمل</th>
-                            <th style="padding: 8px 6px; font-weight: 700;">بونص (+)</th>
-                            <th style="padding: 8px 6px; font-weight: 700;">خصم (-)</th>
-                            <th style="padding: 8px 6px; font-weight: 700;">سلفة (-)</th>
-                            <th style="padding: 8px 6px; font-weight: 700;">ملاحظات</th>
+                            <th style="padding: 7px 5px; font-weight: 700;">التاريخ</th>
+                            <th style="padding: 7px 5px; font-weight: 700;">الموظف</th>
+                            <th style="padding: 7px 5px; font-weight: 700;">الحالة</th>
+                            <th style="padding: 7px 5px; font-weight: 700;">حضور / انصراف</th>
+                            <th style="padding: 7px 5px; font-weight: 700;">ساعات العمل</th>
+                            <th style="padding: 7px 5px; font-weight: 700;">بونص (+)</th>
+                            <th style="padding: 7px 5px; font-weight: 700;">خصم (-)</th>
+                            <th style="padding: 7px 5px; font-weight: 700;">سلفة (-)</th>
+                            <th style="padding: 7px 5px; font-weight: 700;">ملاحظات</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1929,7 +2020,7 @@
                     </tbody>
                 </table>
 
-                <div style="margin-top: 14px; padding-top: 8px; border-top: 1px dashed #cbd5e1; text-align: center; font-size: 10px; color: #64748b;">
+                <div style="margin-top: 12px; padding-top: 8px; border-top: 1px dashed #cbd5e1; text-align: center; font-size: 10px; color: #64748b;">
                     نظام جليتش بلايستيشن وكافيه لإدارة الحضور والمرتبات
                 </div>
             `;
@@ -1978,28 +2069,8 @@
             const emp = appData.employees.find(e => e.id === empId);
             if (!emp) return;
 
-            const startDate = new Date(dateFrom + 'T00:00:00');
-            const endDate = new Date(dateTo + 'T00:00:00');
-            const datesList = [];
-
-            for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-                const yyyy = d.getFullYear();
-                const mm = String(d.getMonth() + 1).padStart(2, '0');
-                const dd = String(d.getDate()).padStart(2, '0');
-                datesList.push(`${yyyy}-${mm}-${dd}`);
-            }
-
-            const totalDaysInPeriod = datesList.length;
-            const monthsMultiplier = getMonthsMultiplier(dateFrom, dateTo);
-
-            const hourlyRate = emp.salary / (30 * emp.dailyHours);
-            let totalOvertimeHours = 0;
-            let totalDeficitHours = 0;
-            let workedDaysCount = 0;
-
-            let totalBonus = 0;
-            let totalDeduction = 0;
-            let totalAdvance = 0;
+            const datesList = getDatesList(dateFrom, dateTo);
+            const summary = computeEmployeePeriodSummary(emp, datesList);
 
             let detailRowsHtml = '';
 
@@ -2011,25 +2082,12 @@
                 const ded = dayLogs.filter(l => l.type === 'deduction').reduce((s,l) => s + l.amount, 0);
                 const adv = dayLogs.filter(l => l.type === 'advance').reduce((s,l) => s + l.amount, 0);
 
-                totalBonus += bonus;
-                totalDeduction += ded;
-                totalAdvance += adv;
-
-                let dayHours = 0;
-
                 if (attLog) {
-                    workedDaysCount++;
-                    dayHours = attLog.hoursWorked;
-
-                    const diff = dayHours - emp.dailyHours;
-                    if (diff > 0) totalOvertimeHours += diff;
-                    else if (diff < 0) totalDeficitHours += Math.abs(diff);
-
                     detailRowsHtml += `
                         <tr style="border-bottom:1px dashed #ccc;">
                             <td style="padding:2px 0;">${dStr}</td>
                             <td style="padding:2px 0; text-align:center;">حضور</td>
-                            <td style="padding:2px 0; text-align:left;">${dayHours} ساعة</td>
+                            <td style="padding:2px 0; text-align:left;">${attLog.hoursWorked} ساعة</td>
                         </tr>
                     `;
                 } else {
@@ -2073,20 +2131,6 @@
                 }
             });
 
-            const absentDaysCount = totalDaysInPeriod - workedDaysCount;
-            const allowedOffDays = Math.min(absentDaysCount, Number(emp.offDays || 0) * monthsMultiplier);
-            const excessUnpaidAbsentDays = Math.max(0, absentDaysCount - allowedOffDays);
-
-            const dailyRate = emp.salary / 30;
-            const absentDeductionValue = excessUnpaidAbsentDays * dailyRate;
-
-            const overtimeValue = totalOvertimeHours * hourlyRate;
-            const deficitValue = totalDeficitHours * hourlyRate;
-
-            const totalDeductionsSum = totalDeduction + totalAdvance + deficitValue + absentDeductionValue;
-            const totalEarningsSum = emp.salary + overtimeValue + totalBonus;
-            const netPayable = Math.max(0, totalEarningsSum - totalDeductionsSum);
-
             printContainer.innerHTML = `
                 <div style="text-align: center; border-bottom: 2px dashed #000; padding-bottom: 8px; margin-bottom: 8px; font-weight: 900;">
                     <div style="font-size: 15px; font-weight: 900;">جليتش بلايستيشن وكافيه</div>
@@ -2097,45 +2141,45 @@
                 <div style="margin-bottom: 8px; font-size: 11px; font-weight: 800;">
                     <div><b>الموظف:</b> ${emp.name}</div>
                     <div><b>الفترة:</b> من ${dateFrom} إلى ${dateTo}</div>
-                    <div><b>الراتب الأساسي:</b> ${emp.salary.toLocaleString()} ج.م</div>
+                    <div><b>الراتب الأساسي:</b> ${summary.periodBaseSalary.toLocaleString()} ج.م</div>
                 </div>
 
                 <div style="border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 4px 0; margin-bottom: 8px; font-weight: 800;">
                     <div style="font-weight: 900; text-align: center; margin-bottom: 4px;">ملخص الاستحقاقات والاستقطاعات</div>
                     
                     <div style="display:flex; justify-content:space-between;">
-                        <span>ساعات إضافية (${totalOvertimeHours.toFixed(1)}س):</span>
-                        <span>+${Math.round(overtimeValue)} ج.م</span>
+                        <span>ساعات إضافية (${summary.overtimeHours.toFixed(1)}س):</span>
+                        <span>+${Math.round(summary.overtimeVal)} ج.م</span>
                     </div>
                     <div style="display:flex; justify-content:space-between;">
                         <span>إجمالي الحوافز والبونص:</span>
-                        <span>+${totalBonus} ج.م</span>
+                        <span>+${summary.manualBonus} ج.م</span>
                     </div>
                     <div style="display:flex; justify-content:space-between;">
-                        <span>ساعات ناقصة (${totalDeficitHours.toFixed(1)}س):</span>
-                        <span>-${Math.round(deficitValue)} ج.م</span>
+                        <span>ساعات ناقصة (${summary.deficitHours.toFixed(1)}س):</span>
+                        <span>-${Math.round(summary.deficitVal)} ج.م</span>
                     </div>
                     <div style="display:flex; justify-content:space-between;">
-                        <span>خصم غياب بدون إجازة (${excessUnpaidAbsentDays} يوم):</span>
-                        <span>-${Math.round(absentDeductionValue)} ج.م</span>
+                        <span>خصم غياب بدون إجازة (${summary.unpaidAbsentDays} يوم):</span>
+                        <span>-${Math.round(summary.absentDedVal)} ج.م</span>
                     </div>
                     <div style="display:flex; justify-content:space-between;">
                         <span>إجمالي الخصومات المالية:</span>
-                        <span>-${totalDeduction} ج.م</span>
+                        <span>-${summary.manualDeduction} ج.م</span>
                     </div>
                     <div style="display:flex; justify-content:space-between;">
                         <span>إجمالي السلف المسحوبة:</span>
-                        <span>-${totalAdvance} ج.م</span>
+                        <span>-${summary.totalAdvances} ج.م</span>
                     </div>
                 </div>
 
                 <div style="text-align: center; background-color: #eee; padding: 6px; border-radius: 4px; margin-bottom: 10px; font-weight: 900;">
                     <div style="font-size: 11px; font-weight: 900;">صافي المستحق النهائي</div>
-                    <div style="font-size: 17px; font-weight: 900; color: #000;">${Math.round(netPayable).toLocaleString()} ج.م</div>
+                    <div style="font-size: 17px; font-weight: 900; color: #000;">${Math.round(summary.netPayable).toLocaleString()} ج.م</div>
                 </div>
 
                 <div style="font-size: 10px; font-weight: 900; margin-bottom: 4px;">التفاصيل اليومية للحركات:</div>
-                <div style="font-size: 10px; font-weight: 800; max-height: 250px; overflow-y: auto;">
+                <div style="font-size: 10px; font-weight: 800;">
                     <table style="width:100%; text-align:right; border-collapse:collapse; font-weight:800;">
                         <thead>
                             <tr style="border-bottom:1.5px solid #000; font-weight:900;">
