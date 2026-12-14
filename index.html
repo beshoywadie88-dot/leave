@@ -71,13 +71,9 @@
         }
 
         /* Brand Logo Framing */
-       /* Brand Logo Natural Framing */
         .brand-logo-img {
-            max-height: 48px;
-            width: auto;
-            height: auto;
-            object-fit: contain;
-            display: block;
+            object-fit: cover;
+            object-position: center;
         }
 
         /* 80mm Thermal Receipt Styling */
@@ -238,7 +234,7 @@
     <header class="bg-white dark:bg-glitch-darkCard border-b border-gray-200 dark:border-glitch-darkBorder sticky top-0 z-30 shadow-md no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-20">
             <div class="flex items-center gap-3">
-                <div id="headerBrandLogoWrap" class="flex items-center justify-center shrink-0">
+                <div id="headerBrandLogoWrap" class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-glitch-purple/30 overflow-hidden shrink-0">
                     <i class="fa-solid fa-gamepad animate-pulse"></i>
                 </div>
                 <div>
@@ -300,7 +296,7 @@
         <section id="employeePortalView" class="max-w-3xl mx-auto py-4 space-y-6">
             <!-- Step 1: Welcome Hero ("جليتش بيتك التاني") -->
             <div id="portalWelcomeStep" class="max-w-xl mx-auto bg-white dark:bg-glitch-darkCard p-7 sm:p-9 rounded-3xl border border-gray-200 dark:border-glitch-darkBorder shadow-2xl text-center space-y-6">
-                <div id="portalBrandIconWrap" class="mx-auto flex items-center justify-center"></div>
+                <div id="portalBrandIconWrap" class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-4xl shadow-lg shadow-glitch-purple/30 overflow-hidden">
                     <i class="fa-solid fa-house-user"></i>
                 </div>
 
@@ -1036,8 +1032,7 @@
                 return `
                     <img src="${logoUrl}" alt="جليتش بلايستيشن وكافيه" loading="lazy"
                         class="${imgClass}"
-                        onerror="this.classList.add('hidden'); if (this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');">
-                    <span class="hidden w-full h-full flex items-center justify-center">${fallbackIconHtml}</span>
+                        onerror="this.outerHTML = ${JSON.stringify(fallbackIconHtml)};">
                 `;
             }
             return fallbackIconHtml;
@@ -1048,12 +1043,12 @@
 
             const portalWrap = document.getElementById('portalBrandIconWrap');
             if (portalWrap) {
-                portalWrap.innerHTML = renderBrandMediaHtml('<i class="fa-solid fa-house-user"></i>', 'max-h-24 w-auto h-auto object-contain mx-auto');
+                portalWrap.innerHTML = renderBrandMediaHtml('<i class="fa-solid fa-house-user"></i>', 'w-full h-full brand-logo-img');
             }
 
             const headerWrap = document.getElementById('headerBrandLogoWrap');
             if (headerWrap) {
-                headerWrap.innerHTML = renderBrandMediaHtml('<i class="fa-solid fa-gamepad animate-pulse"></i>', 'brand-logo-img');
+                headerWrap.innerHTML = renderBrandMediaHtml('<i class="fa-solid fa-gamepad animate-pulse"></i>', 'w-full h-full brand-logo-img');
             }
 
             const previewBox = document.getElementById('brandPreviewBox');
