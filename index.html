@@ -1,62 +1,53 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>جليتش بلايستيشن وكافيه - Glitch PlayStation & Cafe</title>
     <link rel="manifest" href="./manifest.json">
     <meta name="theme-color" content="#7c3aed">
-    <link rel="apple-touch-icon" href="./icon.png">
-    <!-- Immediate Theme & Navigation Boot Script to prevent FOUC -->
-    <script>
-        (function () {
-            try {
-                var savedTheme = localStorage.getItem('GLITCH_THEME_MODE');
-                var isDark = savedTheme ? (savedTheme === 'dark') : true;
-                document.documentElement.classList.toggle('dark', isDark);
-            } catch (e) {
-                document.documentElement.classList.add('dark');
-            }
-        })();
-    </script>
-    <!-- Tailwind CSS with Dark Mode Configuration -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>جليتش بلايستيشن وكافيه - نظام الحضور والمرتبات</title>
+    
+    <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
-                    fontFamily: {
-                        cairo: ['Cairo', 'sans-serif'],
-                    },
                     colors: {
                         glitch: {
                             purple: '#7c3aed',
-                            pink: '#ec4899',
                             neon: '#06b6d4',
+                            pink: '#ec4899',
                             darkBg: '#0f172a',
                             darkCard: '#1e293b',
                             darkBorder: '#334155'
                         }
+                    },
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif']
                     }
                 }
             }
         }
     </script>
-    <!-- Google Fonts: Cairo -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- SheetJS (XLSX) for Excel Export -->
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
-    <!-- html2pdf.js for Clean Arabic PDF Export -->
+    
+    <!-- Google Fonts & Font Awesome Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- SheetJS for Excel Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <!-- html2pdf.js for Direct PDF Export with Full Arabic RTL Support -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <!-- Firebase Compat SDKs (Auth + Realtime Database) -->
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+    <!-- Firebase SDKs (App, Auth, Realtime Database) -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
     <style>
         body {
@@ -64,45 +55,35 @@
             transition: background-color 0.3s, color 0.3s;
         }
 
-        /* Employee Photo Framing */
-        .emp-avatar {
-            object-fit: cover;
-            object-position: center top;
-        }
-
-        /* Brand Logo Framing */
-        .brand-logo-img {
-            object-fit: cover;
-            object-position: center;
-        }
-
-        /* 80mm Thermal Receipt Styling */
-        .receipt-80mm {
-            width: 80mm;
-            max-width: 100%;
-            margin: 0 auto;
-            font-family: 'Cairo', sans-serif;
-            font-size: 11px;
-            line-height: 1.4;
-            color: #000000;
-            background-color: #ffffff;
-        }
-
-        /* Print Media Query for Thermal 80mm Receipt */
+        /* Thermal Printer 80mm Styling Specs */
         @media print {
+            @page {
+                size: 80mm auto;
+                margin: 0;
+            }
+            html, body {
+                height: auto !important;
+                overflow: visible !important;
+                background: #fff !important;
+            }
             body * {
                 visibility: hidden;
             }
             #receipt-print-area, #receipt-print-area * {
                 visibility: visible;
+                overflow: visible !important;
+                max-height: none !important;
             }
             #receipt-print-area {
                 position: absolute;
                 left: 0;
                 top: 0;
-                width: 80mm;
-                margin: 0;
-                padding: 4mm;
+                width: 80mm !important;
+                height: auto !important;
+                margin: 0 !important;
+                padding: 4mm 3mm !important;
+                color: #000 !important;
+                background: #fff !important;
                 box-shadow: none !important;
                 border: none !important;
             }
@@ -111,53 +92,63 @@
             }
         }
 
+        .receipt-80mm {
+            width: 80mm;
+            max-width: 100%;
+            background-color: #ffffff;
+            color: #000000;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 11px;
+            line-height: 1.3;
+            font-weight: 800;
+        }
+
         /* Custom Scrollbar */
         ::-webkit-scrollbar {
             width: 6px;
             height: 6px;
         }
         ::-webkit-scrollbar-track {
-            background: transparent;
+            background: rgba(0,0,0,0.1);
         }
         ::-webkit-scrollbar-thumb {
-            background: #64748b;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #475569;
+            background: #7c3aed;
+            border-radius: 4px;
         }
     </style>
 </head>
-<body class="bg-gray-100 text-gray-800 dark:bg-glitch-darkBg dark:text-gray-100 min-h-screen flex flex-col">
+<body class="bg-gray-100 dark:bg-glitch-darkBg text-gray-800 dark:text-gray-100 min-h-screen flex flex-col pb-10">
 
-    <!-- Firebase Authentication Gate Modal -->
-    <div id="authGateModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 no-print">
+    <!-- Login Gate Screen (Firebase Authentication) -->
+    <div id="authGateModal" class="fixed inset-0 z-50 bg-gray-950/95 backdrop-blur-md flex items-center justify-center p-4 no-print">
         <div class="bg-white dark:bg-glitch-darkCard border border-gray-200 dark:border-glitch-darkBorder rounded-3xl max-w-md w-full p-7 shadow-2xl space-y-5">
             <div class="text-center space-y-2">
                 <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-3xl shadow-lg shadow-glitch-purple/30">
-                    <i class="fa-solid fa-cloud-lock"></i>
+                    <i class="fa-solid fa-gamepad"></i>
                 </div>
                 <h2 class="text-xl font-black bg-gradient-to-r from-glitch-purple via-glitch-pink to-glitch-neon bg-clip-text text-transparent">
-                    تسجيل الدخول للمزامنة السحابية
+                    جليتش بلايستيشن وكافيه
                 </h2>
-                <p class="text-xs text-gray-500 dark:text-gray-400">
-                    سجّل دخولك بحساب المسؤول لربط ومزامنة بيانات جليتش كافيه عبر جميع أجهزتك
-                </p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 font-semibold">سجّل الدخول لمزامنة البيانات عبر اللابتوب والتابلت والموبايل</p>
             </div>
 
             <form id="firebaseLoginForm" onsubmit="handleFirebaseLogin(event)" class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold mb-1 text-gray-600 dark:text-gray-300">البريد الإلكتروني</label>
-                    <input type="email" id="authEmailInput" required placeholder="admin@glitchcafe.com" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                    <input type="email" id="authEmailInput" value="admin@glitch.com" required autocomplete="username"
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
                 </div>
+
                 <div>
                     <label class="block text-xs font-bold mb-1 text-gray-600 dark:text-gray-300">كلمة المرور</label>
-                    <input type="password" id="authPasswordInput" required placeholder="••••••••" class="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                    <input type="password" id="authPasswordInput" required autocomplete="current-password" placeholder="••••••••"
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
                 </div>
 
                 <div id="authErrorBox" class="hidden text-xs font-bold text-rose-500 bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl"></div>
 
-                <button type="submit" id="authSubmitBtn" class="w-full py-3 rounded-xl text-sm font-black bg-gradient-to-r from-glitch-purple to-glitch-pink text-white hover:opacity-95 shadow-lg flex items-center justify-center gap-2">
+                <button type="submit" id="authSubmitBtn"
+                    class="w-full py-3 rounded-xl text-sm font-black bg-gradient-to-r from-glitch-purple to-glitch-pink text-white hover:opacity-95 shadow-lg transition flex items-center justify-center gap-2">
                     <i class="fa-solid fa-right-to-bracket"></i>
                     <span>تسجيل الدخول والمزامنة</span>
                 </button>
@@ -165,13 +156,13 @@
         </div>
     </div>
 
-    <!-- Dashboard PIN Modal -->
-    <div id="dashboardPinModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-        <div class="bg-white dark:bg-glitch-darkCard border border-gray-200 dark:border-glitch-darkBorder rounded-3xl max-w-xs w-full p-6 shadow-2xl space-y-4">
+    <!-- Dashboard PIN Modal (Hidden Admin Gate) -->
+    <div id="dashboardPinModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white dark:bg-glitch-darkCard border border-gray-200 dark:border-glitch-darkBorder rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-5">
             <div class="flex items-center justify-between border-b border-gray-100 dark:border-glitch-darkBorder pb-3">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-glitch-purple/15 text-glitch-purple dark:text-glitch-neon flex items-center justify-center">
-                        <i class="fa-solid fa-key"></i>
+                    <div class="w-10 h-10 rounded-xl bg-glitch-purple/15 text-glitch-purple dark:text-glitch-neon flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-shield-halved"></i>
                     </div>
                     <div>
                         <h3 class="text-base font-black">دخول لوحة التحكم</h3>
@@ -234,11 +225,11 @@
     <header class="bg-white dark:bg-glitch-darkCard border-b border-gray-200 dark:border-glitch-darkBorder sticky top-0 z-30 shadow-md no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-20">
             <div class="flex items-center gap-3">
-                <div id="headerBrandLogoWrap" class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-glitch-purple/30 overflow-hidden shrink-0">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-glitch-purple/30">
                     <i class="fa-solid fa-gamepad animate-pulse"></i>
                 </div>
                 <div>
-                    <h1 class="text-sm sm:text-lg font-black tracking-tight whitespace-nowrap bg-gradient-to-r from-glitch-purple via-glitch-pink to-glitch-neon bg-clip-text text-transparent">
+                    <h1 class="text-xl sm:text-2xl font-black tracking-wide bg-gradient-to-r from-glitch-purple via-glitch-pink to-glitch-neon bg-clip-text text-transparent">
                         جليتش بلايستيشن وكافيه
                     </h1>
                     <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 font-medium">
@@ -293,94 +284,42 @@
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 flex-grow w-full">
 
         <!-- ================= DEFAULT VIEW: EMPLOYEE CHECK-IN / CHECK-OUT PORTAL ================= -->
-        <section id="employeePortalView" class="max-w-3xl mx-auto py-4 space-y-6">
-            <!-- Step 1: Welcome Hero ("جليتش بيتك التاني") -->
-            <div id="portalWelcomeStep" class="max-w-xl mx-auto bg-white dark:bg-glitch-darkCard p-7 sm:p-9 rounded-3xl border border-gray-200 dark:border-glitch-darkBorder shadow-2xl text-center space-y-6">
-                <div id="portalBrandIconWrap" class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-4xl shadow-lg shadow-glitch-purple/30 overflow-hidden">
-                    <i class="fa-solid fa-house-user"></i>
-                </div>
-
-                <div class="space-y-2">
-                    <span class="inline-block px-3 py-1 rounded-full text-[11px] font-black bg-glitch-purple/10 text-glitch-purple dark:text-glitch-neon border border-glitch-purple/20">
-                        بوابة الموظفين الذكية
-                    </span>
-                    <h2 class="text-2xl sm:text-3xl font-black bg-gradient-to-r from-glitch-purple via-glitch-pink to-glitch-neon bg-clip-text text-transparent leading-snug">
-                        جليتش بيتك التاني
-                    </h2>
-                    <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-semibold">
-                        اضغط بالأسفل ثم اختر صورتك لتسجيل حضورك أو انصرافك بدون أي لخبطة
-                    </p>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-center gap-3 text-xs font-extrabold">
-                    <span id="portalWelcomeDate" class="px-3.5 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"></span>
-                    <span id="portalWelcomeClock" class="px-4 py-1.5 rounded-xl bg-glitch-purple/10 text-glitch-purple dark:text-glitch-neon font-mono text-sm" dir="ltr"></span>
-                </div>
-
-                <button type="button" onclick="openPortalEmployeeGrid()"
-                    class="w-full py-4 px-6 rounded-2xl text-base font-black bg-gradient-to-r from-glitch-purple via-glitch-pink to-glitch-neon text-white hover:opacity-95 shadow-xl shadow-glitch-purple/25 transition flex items-center justify-center gap-3">
-                    <i class="fa-solid fa-fingerprint text-xl"></i>
-                    <span>تسجيل حضور وانصراف</span>
-                </button>
-            </div>
-
-            <!-- Step 2: Employees Photo Icons Grid -->
-            <div id="portalEmployeeGridStep" class="hidden bg-white dark:bg-glitch-darkCard p-6 sm:p-8 rounded-3xl border border-gray-200 dark:border-glitch-darkBorder shadow-2xl space-y-6">
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 dark:border-glitch-darkBorder pb-4">
-                    <div>
-                        <span class="text-[11px] font-black text-glitch-purple dark:text-glitch-neon">جليتش بيتك التاني</span>
-                        <h2 class="text-xl font-black">اختر صورتك لبدء التسجيل</h2>
+        <section id="employeePortalView" class="max-w-xl mx-auto py-4 space-y-6">
+            <div class="bg-white dark:bg-glitch-darkCard p-6 sm:p-8 rounded-3xl border border-gray-200 dark:border-glitch-darkBorder shadow-2xl space-y-6">
+                <div class="text-center space-y-2 border-b border-gray-100 dark:border-glitch-darkBorder pb-5">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-3xl shadow-lg shadow-glitch-purple/30">
+                        <i class="fa-solid fa-fingerprint"></i>
                     </div>
-                    <button type="button" onclick="backToPortalWelcome()"
-                        class="px-3.5 py-2 rounded-xl text-xs font-bold border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition flex items-center gap-1.5">
-                        <i class="fa-solid fa-arrow-right"></i>
-                        <span>الرئيسية</span>
-                    </button>
-                </div>
+                    <h2 class="text-xl sm:text-2xl font-black">تسجيل الحضور والانصراف</h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 font-semibold">اختر اسمك وسجّل بداية ونهاية ورديتك</p>
 
-                <div id="portalEmployeesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
-            </div>
-
-            <!-- Step 3: Selected Employee Check-In / Check-Out Screen -->
-            <div id="portalEmployeeActionStep" class="hidden max-w-xl mx-auto bg-white dark:bg-glitch-darkCard p-6 sm:p-8 rounded-3xl border border-gray-200 dark:border-glitch-darkBorder shadow-2xl space-y-6">
-                <div class="flex items-center justify-between border-b border-gray-100 dark:border-glitch-darkBorder pb-3">
-                    <button type="button" onclick="openPortalEmployeeGrid()"
-                        class="px-3.5 py-2 rounded-xl text-xs font-bold border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 transition flex items-center gap-1.5">
-                        <i class="fa-solid fa-users"></i>
-                        <span>تغيير الموظف</span>
-                    </button>
-                    <button type="button" onclick="backToPortalWelcome()"
-                        class="px-3.5 py-2 rounded-xl text-xs font-bold text-gray-500 hover:text-glitch-purple transition flex items-center gap-1.5">
-                        <span>جليتش بيتك التاني</span>
-                        <i class="fa-solid fa-house"></i>
-                    </button>
-                </div>
-
-                <!-- Photo -> Name -> Live Clock -->
-                <div class="text-center space-y-3">
-                    <div id="portalSelectedAvatarWrap" class="w-28 h-28 mx-auto rounded-full p-1 bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon shadow-xl"></div>
-                    <h2 id="portalSelectedName" class="text-2xl font-black text-gray-900 dark:text-white"></h2>
-
-                    <div class="pt-1 flex flex-wrap items-center justify-center gap-3 text-xs font-extrabold">
+                    <div class="pt-2 flex flex-wrap items-center justify-center gap-3 text-xs font-extrabold">
                         <span id="portalLiveDate" class="px-3 py-1 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"></span>
-                        <span id="portalLiveClock" class="px-4 py-1.5 rounded-xl bg-glitch-purple/10 text-glitch-purple dark:text-glitch-neon font-mono text-base" dir="ltr"></span>
+                        <span id="portalLiveClock" class="px-3.5 py-1 rounded-xl bg-glitch-purple/10 text-glitch-purple dark:text-glitch-neon font-mono text-sm" dir="ltr"></span>
                     </div>
                 </div>
 
-                <!-- Today's Status Card for Selected Employee -->
-                <div id="portalStatusCard" class="p-4 rounded-2xl border border-gray-200 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800/70 space-y-2 text-xs font-bold"></div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold mb-2 text-gray-600 dark:text-gray-300">اختر اسم الموظف</label>
+                        <select id="portalEmpSelect" onchange="updateEmployeePortalStatus()" class="w-full px-4 py-3.5 rounded-2xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm font-bold focus:ring-2 focus:ring-glitch-purple focus:outline-none"></select>
+                    </div>
 
-                <!-- Action Buttons -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                    <button type="button" id="portalCheckInBtn" onclick="handlePortalCheckIn()" class="py-4 px-4 rounded-2xl text-sm font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
-                        <i class="fa-solid fa-right-to-bracket"></i>
-                        <span>تسجيل حضور</span>
-                    </button>
+                    <!-- Today's Status Card for Selected Employee -->
+                    <div id="portalStatusCard" class="p-4 rounded-2xl border border-gray-200 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800/70 space-y-2 text-xs font-bold"></div>
 
-                    <button type="button" id="portalCheckOutBtn" onclick="handlePortalCheckOut()" class="py-4 px-4 rounded-2xl text-sm font-black bg-gradient-to-r from-glitch-purple to-glitch-pink hover:opacity-95 text-white shadow-lg shadow-glitch-purple/20 transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
-                        <i class="fa-solid fa-right-from-bracket"></i>
-                        <span>تسجيل انصراف</span>
-                    </button>
+                    <!-- Action Buttons -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                        <button type="button" id="portalCheckInBtn" onclick="handlePortalCheckIn()" class="py-4 px-4 rounded-2xl text-sm font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                            <i class="fa-solid fa-right-to-bracket"></i>
+                            <span>تسجيل حضور</span>
+                        </button>
+
+                        <button type="button" id="portalCheckOutBtn" onclick="handlePortalCheckOut()" class="py-4 px-4 rounded-2xl text-sm font-black bg-gradient-to-r from-glitch-purple to-glitch-pink hover:opacity-95 text-white shadow-lg shadow-glitch-purple/20 transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                            <span>تسجيل انصراف</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </section>
@@ -396,9 +335,9 @@
                     <h2 class="text-lg font-bold">إضافة موظف جديد / تعديل البيانات</h2>
                 </div>
 
-                <form id="employeeForm" onsubmit="handleEmployeeSubmit(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                <form id="employeeForm" onsubmit="handleEmployeeSubmit(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                     <input type="hidden" id="empEditId" value="">
-
+                    
                     <div>
                         <label class="block text-xs font-semibold mb-1 text-gray-600 dark:text-gray-400">اسم الموظف</label>
                         <input type="text" id="empName" required placeholder="مثال: أحمد محمود" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
@@ -419,12 +358,7 @@
                         <input type="number" id="empSalary" min="0" step="100" placeholder="5000" required class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-semibold mb-1 text-gray-600 dark:text-gray-400">لينك صورة الموظف (اختياري)</label>
-                        <input type="url" id="empPhotoUrl" placeholder="https://example.com/photo.jpg" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
-                    </div>
-
-                    <div class="md:col-span-2 lg:col-span-5 flex justify-end gap-2 mt-2">
+                    <div class="md:col-span-2 lg:col-span-4 flex justify-end gap-2 mt-2">
                         <button type="button" onclick="resetEmployeeForm()" class="px-4 py-2 rounded-xl text-sm font-semibold border border-gray-300 dark:border-glitch-darkBorder hover:bg-gray-100 dark:hover:bg-gray-700">إلغاء</button>
                         <button type="submit" id="empSubmitBtn" class="px-6 py-2 rounded-xl text-sm font-bold bg-gradient-to-r from-glitch-purple to-glitch-pink text-white hover:opacity-90 shadow-md">حفظ الموظف</button>
                     </div>
@@ -441,7 +375,7 @@
                         <thead class="bg-gray-100 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 font-bold border-b border-gray-200 dark:border-glitch-darkBorder">
                             <tr>
                                 <th class="p-3">#</th>
-                                <th class="p-3">الموظف</th>
+                                <th class="p-3">الاسم</th>
                                 <th class="p-3">ساعات العمل الأساسية</th>
                                 <th class="p-3">الإجازات المقررة</th>
                                 <th class="p-3">الراتب الأساسي</th>
@@ -514,7 +448,7 @@
                         <thead class="bg-gray-100 dark:bg-gray-800/80 text-gray-700 dark:text-gray-300 font-bold border-b border-gray-200 dark:border-glitch-darkBorder">
                             <tr>
                                 <th class="p-3">#</th>
-                                <th class="p-3">الموظف</th>
+                                <th class="p-3">اسم الموظف</th>
                                 <th class="p-3">المرتب الأساسي</th>
                                 <th class="p-3">البونص (+)</th>
                                 <th class="p-3">الخصومات (-)</th>
@@ -653,7 +587,7 @@
                         <input type="date" id="logFilterFrom" onchange="renderLogsTable()" class="px-3 py-1.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs">
                         <span class="text-xs">إلى</span>
                         <input type="date" id="logFilterTo" onchange="renderLogsTable()" class="px-3 py-1.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs">
-
+                        
                         <button onclick="renderLogsTable()" class="px-3.5 py-1.5 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700 flex items-center gap-1 shadow-sm">
                             <i class="fa-solid fa-eye"></i> معاينة
                         </button>
@@ -665,7 +599,7 @@
                         <thead class="bg-gray-100 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 font-bold border-b border-gray-200 dark:border-glitch-darkBorder">
                             <tr>
                                 <th class="p-3">التاريخ</th>
-                                <th class="p-3">الموظف</th>
+                                <th class="p-3">اسم الموظف</th>
                                 <th class="p-3">النوع</th>
                                 <th class="p-3">تفاصيل الحضور / المبلغ</th>
                                 <th class="p-3">ملاحظات</th>
@@ -696,7 +630,7 @@
                         <input type="date" id="reportDateFrom" onchange="renderComprehensiveReport()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs">
                         <span class="text-xs">إلى</span>
                         <input type="date" id="reportDateTo" onchange="renderComprehensiveReport()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs">
-
+                        
                         <button onclick="renderComprehensiveReport()" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700 flex items-center gap-1 shadow-sm">
                             <i class="fa-solid fa-eye"></i> معاينة التقرير
                         </button>
@@ -789,7 +723,7 @@
                             <i class="fa-solid fa-download"></i> تصدير النسخة الاحتياطية
                         </h3>
                         <p class="text-xs text-gray-500">حفظ جميع الموظفين وسجلات الحضور والماليات في ملف JSON أو نسخ الكود.</p>
-
+                        
                         <div class="flex flex-wrap gap-2">
                             <button onclick="exportBackupFile()" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700">
                                 <i class="fa-solid fa-file-arrow-down"></i> تحميل ملف JSON
@@ -805,7 +739,7 @@
                             <i class="fa-solid fa-upload"></i> استرداد النسخة الاحتياطية
                         </h3>
                         <p class="text-xs text-gray-500">رفع ملف JSON سابق أو إدخال الكود مباشرة لاسترجاع البيانات.</p>
-
+                        
                         <div class="space-y-2">
                             <input type="file" id="importFileInput" accept=".json" class="block w-full text-xs text-gray-500 file:ml-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-glitch-pink file:text-white hover:file:bg-pink-600">
                             <textarea id="importCodeInput" rows="2" placeholder="أو الصق كود JSON هنا..." class="w-full p-2 text-xs rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 focus:outline-none"></textarea>
@@ -816,51 +750,19 @@
                     </div>
                 </div>
 
-                <!-- Brand Logo & Dashboard PIN Settings Grid -->
-                <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Brand Logo Link Settings Card -->
-                    <div class="p-5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-glitch-darkBorder space-y-3">
-                        <h3 class="font-bold text-sm flex items-center gap-2 text-glitch-purple dark:text-glitch-neon">
-                            <i class="fa-solid fa-image"></i> صورة البراند (تظهر في البوابة والداشبورد)
-                        </h3>
-                        <p class="text-xs text-gray-500">اربط صورة البراند بلينك لتظهر في أيقونة بوابة الموظفين الذكية، الهيدر، التقارير، وبون الكاشير.</p>
-
-                        <div class="flex items-center gap-3 p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-glitch-darkBorder">
-                            <div id="brandPreviewBox" class="w-12 h-12 rounded-xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-xl overflow-hidden shrink-0">
-                                <i class="fa-solid fa-house-user"></i>
-                            </div>
-                            <div class="text-xs">
-                                <div class="font-bold text-gray-800 dark:text-gray-200">معاينة صورة البراند الحالية</div>
-                                <div id="brandCurrentUrlLabel" class="text-[11px] text-gray-400 break-all">الافتراضي (أيقونة النظام)</div>
-                            </div>
-                        </div>
-
-                        <form onsubmit="handleUpdateBrandLogo(event)" class="flex flex-wrap items-center gap-2">
-                            <input type="url" id="brandLogoUrlInput" placeholder="https://example.com/brand-logo.png"
-                                class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 text-xs font-semibold focus:ring-2 focus:ring-glitch-purple focus:outline-none">
-                            <button type="submit" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700">
-                                <i class="fa-solid fa-floppy-disk pl-1"></i> حفظ الصورة
-                            </button>
-                            <button type="button" onclick="clearBrandLogo()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder text-xs font-bold hover:bg-gray-100 dark:hover:bg-gray-700">
-                                إزالة
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- Dashboard PIN Settings Card -->
-                    <div class="p-5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-glitch-darkBorder space-y-3">
-                        <h3 class="font-bold text-sm flex items-center gap-2 text-glitch-purple dark:text-glitch-neon">
-                            <i class="fa-solid fa-key"></i> الرقم السري للدخول إلى الداشبورد
-                        </h3>
-                        <p class="text-xs text-gray-500">تغيير الرقم السري المطلوب عند الضغط على الزر المخفي للدخول إلى لوحة التحكم.</p>
-                        <form onsubmit="handleUpdateDashboardPin(event)" class="flex flex-wrap items-center gap-2">
-                            <input type="text" id="newDashboardPinInput" inputmode="numeric" minlength="4" maxlength="12" required placeholder="أدخل الرقم السري الجديد (الافتراضي: 1234)"
-                                class="px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 text-xs font-bold focus:ring-2 focus:ring-glitch-purple focus:outline-none">
-                            <button type="submit" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700">
-                                <i class="fa-solid fa-floppy-disk pl-1"></i> حفظ الرقم السري
-                            </button>
-                        </form>
-                    </div>
+                <!-- Dashboard PIN Settings Card -->
+                <div class="mt-6 p-5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-glitch-darkBorder space-y-3">
+                    <h3 class="font-bold text-sm flex items-center gap-2 text-glitch-purple dark:text-glitch-neon">
+                        <i class="fa-solid fa-key"></i> الرقم السري للدخول إلى الداشبورد
+                    </h3>
+                    <p class="text-xs text-gray-500">تغيير الرقم السري المطلوب عند الضغط على الزر المخفي للدخول إلى لوحة التحكم.</p>
+                    <form onsubmit="handleUpdateDashboardPin(event)" class="flex flex-wrap items-center gap-2">
+                        <input type="text" id="newDashboardPinInput" inputmode="numeric" minlength="4" maxlength="12" required placeholder="أدخل الرقم السري الجديد (الافتراضي: 1234)"
+                            class="px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 text-xs font-bold focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700">
+                            <i class="fa-solid fa-floppy-disk pl-1"></i> حفظ الرقم السري
+                        </button>
+                    </form>
                 </div>
 
                 <!-- Danger Zone: Reset All Data -->
@@ -900,28 +802,13 @@
         let cloudSyncRef = null;
         let isApplyingRemoteUpdate = false;
 
-        /* ================= PERSISTENT NAVIGATION & THEME KEYS ================= */
-        const THEME_STORAGE_KEY = 'GLITCH_THEME_MODE';
-        const ACTIVE_TAB_STORAGE_KEY = 'GLITCH_ACTIVE_TAB';
-        const DASHBOARD_UNLOCKED_STORAGE_KEY = 'GLITCH_DASHBOARD_UNLOCKED';
-        const VALID_TABS = ['tab1', 'tab2', 'tab3', 'tab4', 'tab5'];
-
         /* ================= VIEW MODE & DASHBOARD PIN ================= */
         const DEFAULT_DASHBOARD_PIN = '1234';
         let isDashboardUnlocked = false;
-        let selectedPortalEmpId = '';
-        let portalStep = 'welcome'; // 'welcome' | 'grid' | 'action'
         let portalClockInterval = null;
 
         function getDashboardPin() {
             return (appData && appData.dashboardPin) ? String(appData.dashboardPin) : DEFAULT_DASHBOARD_PIN;
-        }
-
-        function setDashboardUnlockedState(unlocked) {
-            isDashboardUnlocked = Boolean(unlocked);
-            try {
-                localStorage.setItem(DASHBOARD_UNLOCKED_STORAGE_KEY, isDashboardUnlocked ? '1' : '0');
-            } catch (e) {}
         }
 
         function handleSecretAdminTrigger() {
@@ -957,8 +844,7 @@
 
             if (entered === getDashboardPin()) {
                 closeDashboardPinModal();
-                const savedTab = localStorage.getItem(ACTIVE_TAB_STORAGE_KEY);
-                unlockDashboardView(VALID_TABS.includes(savedTab) ? savedTab : 'tab1');
+                unlockDashboardView();
                 showToast('تم فتح لوحة التحكم');
             } else {
                 err.classList.remove('hidden');
@@ -967,8 +853,8 @@
             }
         }
 
-        function unlockDashboardView(targetTab = 'tab1') {
-            setDashboardUnlockedState(true);
+        function unlockDashboardView() {
+            isDashboardUnlocked = true;
             document.getElementById('employeePortalView').classList.add('hidden');
             document.getElementById('tabsNavWrapper').classList.remove('hidden');
 
@@ -979,11 +865,11 @@
                 icon.className = 'fa-solid fa-user-clock';
             }
 
-            switchTab(VALID_TABS.includes(targetTab) ? targetTab : 'tab1');
+            switchTab('tab1');
         }
 
-        function lockDashboardToEmployeeView(step = 'welcome') {
-            setDashboardUnlockedState(false);
+        function lockDashboardToEmployeeView() {
+            isDashboardUnlocked = false;
             document.getElementById('tabsNavWrapper').classList.add('hidden');
             document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
             document.getElementById('employeePortalView').classList.remove('hidden');
@@ -995,7 +881,7 @@
                 icon.className = 'fa-solid fa-sliders';
             }
 
-            setPortalStep(step);
+            updateEmployeePortalStatus();
         }
 
         function handleUpdateDashboardPin(e) {
@@ -1010,130 +896,6 @@
             saveData();
             input.value = '';
             showToast('تم تحديث الرقم السري للداشبورد بنجاح');
-        }
-
-        /* ================= BRAND LOGO & PHOTO HELPERS ================= */
-        function sanitizePhotoUrl(url) {
-            if (!url || typeof url !== 'string') return '';
-            const trimmed = url.trim();
-            if (/^(https?:\/\/|data:image\/)/i.test(trimmed)) {
-                return trimmed;
-            }
-            return '';
-        }
-
-        function getBrandLogoUrl() {
-            return sanitizePhotoUrl(appData && appData.brandLogoUrl ? appData.brandLogoUrl : '');
-        }
-
-        function renderBrandMediaHtml(fallbackIconHtml, imgClass = 'w-full h-full brand-logo-img') {
-            const logoUrl = getBrandLogoUrl();
-            if (logoUrl) {
-                return `
-                    <img src="${logoUrl}" alt="جليتش بلايستيشن وكافيه" loading="lazy"
-                        class="${imgClass}"
-                        onerror="this.outerHTML = ${JSON.stringify(fallbackIconHtml)};">
-                `;
-            }
-            return fallbackIconHtml;
-        }
-
-        function applyBrandLogoEverywhere() {
-            const logoUrl = getBrandLogoUrl();
-
-            const portalWrap = document.getElementById('portalBrandIconWrap');
-            if (portalWrap) {
-                portalWrap.innerHTML = renderBrandMediaHtml('<i class="fa-solid fa-house-user"></i>', 'w-full h-full brand-logo-img');
-            }
-
-            const headerWrap = document.getElementById('headerBrandLogoWrap');
-            if (headerWrap) {
-                headerWrap.innerHTML = renderBrandMediaHtml('<i class="fa-solid fa-gamepad animate-pulse"></i>', 'w-full h-full brand-logo-img');
-            }
-
-            const previewBox = document.getElementById('brandPreviewBox');
-            if (previewBox) {
-                previewBox.innerHTML = renderBrandMediaHtml('<i class="fa-solid fa-house-user"></i>', 'w-full h-full brand-logo-img');
-            }
-
-            const urlLabel = document.getElementById('brandCurrentUrlLabel');
-            if (urlLabel) {
-                urlLabel.innerText = logoUrl ? logoUrl : 'الافتراضي (أيقونة النظام)';
-            }
-
-            const inputEl = document.getElementById('brandLogoUrlInput');
-            if (inputEl && document.activeElement !== inputEl) {
-                inputEl.value = logoUrl;
-            }
-        }
-
-        function handleUpdateBrandLogo(e) {
-            e.preventDefault();
-            const input = document.getElementById('brandLogoUrlInput');
-            const raw = (input.value || '').trim();
-            const validUrl = sanitizePhotoUrl(raw);
-
-            if (raw && !validUrl) {
-                showToast('يرجى إدخال رابط صورة صحيح يبدأ بـ http أو https', 'error');
-                return;
-            }
-
-            appData.brandLogoUrl = validUrl;
-            saveData();
-            refreshAllViews();
-            showToast('تم حفظ صورة البراند وتعميمها في البوابة والداشبورد');
-        }
-
-        function clearBrandLogo() {
-            appData.brandLogoUrl = '';
-            const input = document.getElementById('brandLogoUrlInput');
-            if (input) input.value = '';
-            saveData();
-            refreshAllViews();
-            showToast('تمت إزالة صورة البراند والعودة للأيقونة الافتراضية');
-        }
-
-        function getEmployeeInitials(name) {
-            const clean = (name || 'م').trim();
-            const parts = clean.split(/\s+/);
-            if (parts.length >= 2) {
-                return (parts[0][0] || '') + (parts[1][0] || '');
-            }
-            return clean.slice(0, 2);
-        }
-
-        function renderEmployeeAvatarHtml(emp, sizeClass = 'w-10 h-10', textClass = 'text-xs', ringClass = 'ring-2 ring-glitch-purple/30') {
-            const photo = sanitizePhotoUrl(emp && emp.photoUrl);
-            const name = (emp && emp.name) ? emp.name : 'موظف';
-            const initials = getEmployeeInitials(name);
-            const safeName = name.replace(/"/g, '&quot;');
-
-            if (photo) {
-                return `
-                    <div class="relative inline-flex items-center justify-center shrink-0 ${sizeClass} rounded-full overflow-hidden bg-gray-200 dark:bg-gray-800 ${ringClass}">
-                        <img src="${photo}" alt="${safeName}" loading="lazy"
-                            class="w-full h-full emp-avatar"
-                            onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
-                        <span class="hidden w-full h-full flex items-center justify-center font-black bg-gradient-to-tr from-glitch-purple to-glitch-pink text-white ${textClass}">${initials}</span>
-                    </div>
-                `;
-            }
-
-            return `
-                <div class="relative inline-flex items-center justify-center shrink-0 ${sizeClass} rounded-full overflow-hidden bg-gradient-to-tr from-glitch-purple to-glitch-pink text-white font-black ${textClass} ${ringClass}">
-                    <span>${initials}</span>
-                </div>
-            `;
-        }
-
-        function renderEmployeeBadgeHtml(emp, sizeClass = 'w-9 h-9') {
-            const name = emp ? emp.name : 'موظف محذوف';
-            return `
-                <div class="inline-flex items-center gap-2.5 align-middle">
-                    ${renderEmployeeAvatarHtml(emp, sizeClass, 'text-xs', 'ring-1 ring-glitch-purple/30')}
-                    <span class="font-bold text-gray-800 dark:text-gray-100">${name}</span>
-                </div>
-            `;
         }
 
         /* ================= EMPLOYEE PORTAL LOGIC ================= */
@@ -1153,28 +915,22 @@
         }
 
         function startPortalClock() {
+            const clockEl = document.getElementById('portalLiveClock');
+            const dateEl = document.getElementById('portalLiveDate');
+            if (!clockEl || !dateEl) return;
+
             const tick = () => {
                 const now = new Date();
-                const dateStr = now.toLocaleDateString('ar-EG', {
+                dateEl.innerText = now.toLocaleDateString('ar-EG', {
                     weekday: 'long',
                     year: 'numeric',
                     month: 'long',
                     day: 'numeric'
                 });
-                const timeStr = now.toLocaleTimeString('en-GB', {
+                clockEl.innerText = now.toLocaleTimeString('en-GB', {
                     hour: '2-digit',
                     minute: '2-digit',
                     second: '2-digit'
-                });
-
-                ['portalLiveClock', 'portalWelcomeClock'].forEach(id => {
-                    const el = document.getElementById(id);
-                    if (el) el.innerText = timeStr;
-                });
-
-                ['portalLiveDate', 'portalWelcomeDate'].forEach(id => {
-                    const el = document.getElementById(id);
-                    if (el) el.innerText = dateStr;
                 });
             };
 
@@ -1183,105 +939,24 @@
             portalClockInterval = setInterval(tick, 1000);
         }
 
-        function setPortalStep(step) {
-            portalStep = step;
-            const welcomeEl = document.getElementById('portalWelcomeStep');
-            const gridEl = document.getElementById('portalEmployeeGridStep');
-            const actionEl = document.getElementById('portalEmployeeActionStep');
-
-            if (!welcomeEl || !gridEl || !actionEl) return;
-
-            welcomeEl.classList.toggle('hidden', step !== 'welcome');
-            gridEl.classList.toggle('hidden', step !== 'grid');
-            actionEl.classList.toggle('hidden', step !== 'action');
-
-            if (step === 'grid') {
-                renderPortalEmployeesGrid();
-            } else if (step === 'action') {
-                updateEmployeePortalStatus();
-            }
-        }
-
-        function backToPortalWelcome() {
-            selectedPortalEmpId = '';
-            setPortalStep('welcome');
-        }
-
-        function openPortalEmployeeGrid() {
-            setPortalStep('grid');
-        }
-
-        function selectPortalEmployee(empId) {
-            selectedPortalEmpId = empId;
-            setPortalStep('action');
-        }
-
-        function renderPortalEmployeesGrid() {
-            const grid = document.getElementById('portalEmployeesGrid');
-            if (!grid) return;
-
-            if (!appData.employees || appData.employees.length === 0) {
-                grid.innerHTML = `
-                    <div class="col-span-full text-center py-8 text-gray-400 text-sm font-bold">
-                        لا يوجد موظفون مسجلون حالياً
-                    </div>
-                `;
-                return;
-            }
-
-            const todayStr = getTodayDateStr();
-
-            grid.innerHTML = appData.employees.map(emp => {
-                const todayLog = appData.logs.find(
-                    l => l.empId === emp.id && l.date === todayStr && l.type === 'attendance'
-                );
-
-                let statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-200/80 dark:bg-gray-700 text-gray-600 dark:text-gray-300">لم يسجل</span>`;
-                let ringClass = 'ring-2 ring-glitch-purple/40';
-
-                if (todayLog && todayLog.inTime && !todayLog.outTime) {
-                    statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-500">في الوردية</span>`;
-                    ringClass = 'ring-2 ring-emerald-500';
-                } else if (todayLog && todayLog.outTime) {
-                    statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-glitch-neon/15 text-glitch-neon">أنهى ورديته</span>`;
-                    ringClass = 'ring-2 ring-glitch-neon';
-                }
-
-                return `
-                    <button type="button" onclick="selectPortalEmployee('${emp.id}')"
-                        class="group p-4 rounded-2xl border border-gray-200 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800/70 hover:border-glitch-purple dark:hover:border-glitch-neon hover:-translate-y-0.5 hover:shadow-xl transition flex flex-col items-center text-center gap-2.5">
-                        ${renderEmployeeAvatarHtml(emp, 'w-20 h-20', 'text-lg', ringClass)}
-                        <span class="font-black text-sm text-gray-800 dark:text-white group-hover:text-glitch-purple dark:group-hover:text-glitch-neon transition line-clamp-1">${emp.name}</span>
-                        ${statusBadge}
-                    </button>
-                `;
-            }).join('');
-        }
-
         function updateEmployeePortalStatus() {
-            const avatarWrap = document.getElementById('portalSelectedAvatarWrap');
-            const nameEl = document.getElementById('portalSelectedName');
+            const select = document.getElementById('portalEmpSelect');
             const card = document.getElementById('portalStatusCard');
             const inBtn = document.getElementById('portalCheckInBtn');
             const outBtn = document.getElementById('portalCheckOutBtn');
-            if (!avatarWrap || !nameEl || !card || !inBtn || !outBtn) return;
+            if (!select || !card || !inBtn || !outBtn) return;
 
-            const emp = appData.employees.find(e => e.id === selectedPortalEmpId);
-            if (!emp) {
-                avatarWrap.innerHTML = '';
-                nameEl.innerText = '';
-                card.innerHTML = `<div class="text-center text-gray-400">يرجى اختيار موظف</div>`;
+            const empId = select.value;
+            if (!empId) {
+                card.innerHTML = `<div class="text-center text-gray-400">لا يوجد موظفون مسجلون حالياً</div>`;
                 inBtn.disabled = true;
                 outBtn.disabled = true;
                 return;
             }
 
-            avatarWrap.innerHTML = renderEmployeeAvatarHtml(emp, 'w-full h-full', 'text-2xl', 'ring-0');
-            nameEl.innerText = emp.name;
-
             const todayStr = getTodayDateStr();
             const todayLog = appData.logs.find(
-                l => l.empId === emp.id && l.date === todayStr && l.type === 'attendance'
+                l => l.empId === empId && l.date === todayStr && l.type === 'attendance'
             );
 
             if (!todayLog) {
@@ -1321,14 +996,15 @@
         }
 
         function handlePortalCheckIn() {
-            const emp = appData.employees.find(e => e.id === selectedPortalEmpId);
+            const empId = document.getElementById('portalEmpSelect').value;
+            const emp = appData.employees.find(e => e.id === empId);
             if (!emp) return;
 
             const todayStr = getTodayDateStr();
             const nowTime = getCurrentTimeHHMM();
 
             const existingIdx = appData.logs.findIndex(
-                l => l.empId === emp.id && l.date === todayStr && l.type === 'attendance'
+                l => l.empId === empId && l.date === todayStr && l.type === 'attendance'
             );
 
             if (existingIdx !== -1) {
@@ -1339,7 +1015,7 @@
 
             appData.logs.push({
                 id: 'log_' + Date.now(),
-                empId: emp.id,
+                empId,
                 date: todayStr,
                 type: 'attendance',
                 inTime: nowTime,
@@ -1354,14 +1030,15 @@
         }
 
         function handlePortalCheckOut() {
-            const emp = appData.employees.find(e => e.id === selectedPortalEmpId);
+            const empId = document.getElementById('portalEmpSelect').value;
+            const emp = appData.employees.find(e => e.id === empId);
             if (!emp) return;
 
             const todayStr = getTodayDateStr();
             const nowTime = getCurrentTimeHHMM();
 
             const existingIdx = appData.logs.findIndex(
-                l => l.empId === emp.id && l.date === todayStr && l.type === 'attendance'
+                l => l.empId === empId && l.date === todayStr && l.type === 'attendance'
             );
 
             if (existingIdx === -1) {
@@ -1503,23 +1180,17 @@
 
         let appData = {
             employees: [
-                { id: 'emp_1', name: 'أحمد علي', dailyHours: 9, offDays: 4, salary: 6000, photoUrl: '' },
-                { id: 'emp_2', name: 'مينا سمير', dailyHours: 8, offDays: 4, salary: 5500, photoUrl: '' }
+                { id: 'emp_1', name: 'أحمد علي', dailyHours: 9, offDays: 4, salary: 6000 },
+                { id: 'emp_2', name: 'مينا سمير', dailyHours: 8, offDays: 4, salary: 5500 }
             ],
             logs: getInitialDemoLogs(),
-            dashboardPin: DEFAULT_DASHBOARD_PIN,
-            brandLogoUrl: ''
+            dashboardPin: DEFAULT_DASHBOARD_PIN
         };
 
         function refreshAllViews() {
-            applyBrandLogoEverywhere();
             renderEmployeesTable();
             populateEmpDropdowns();
-            if (portalStep === 'grid') {
-                renderPortalEmployeesGrid();
-            } else if (portalStep === 'action') {
-                updateEmployeePortalStatus();
-            }
+            updateEmployeePortalStatus();
             renderLogsTable();
             renderPerformanceAnalytics();
             renderPayrollAnalytics();
@@ -1564,7 +1235,7 @@
                     cloudSyncRef.off();
                     cloudSyncRef = null;
                 }
-                lockDashboardToEmployeeView('welcome');
+                lockDashboardToEmployeeView();
                 fbAuth.signOut().then(() => {
                     showToast('تم تسجيل الخروج بنجاح');
                 });
@@ -1589,12 +1260,9 @@
                 if (remoteVal) {
                     isApplyingRemoteUpdate = true;
                     appData = {
-                        employees: Array.isArray(remoteVal.employees)
-                            ? remoteVal.employees.map(e => ({ ...e, photoUrl: e.photoUrl || '' }))
-                            : [],
+                        employees: Array.isArray(remoteVal.employees) ? remoteVal.employees : [],
                         logs: Array.isArray(remoteVal.logs) ? remoteVal.logs : [],
-                        dashboardPin: remoteVal.dashboardPin || appData.dashboardPin || DEFAULT_DASHBOARD_PIN,
-                        brandLogoUrl: sanitizePhotoUrl(remoteVal.brandLogoUrl || '')
+                        dashboardPin: remoteVal.dashboardPin || appData.dashboardPin || DEFAULT_DASHBOARD_PIN
                     };
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
                     refreshAllViews();
@@ -1616,7 +1284,6 @@
                 employees: appData.employees || [],
                 logs: appData.logs || [],
                 dashboardPin: getDashboardPin(),
-                brandLogoUrl: getBrandLogoUrl(),
                 updatedAt: Date.now()
             }).then(() => {
                 updateSyncBadge('online', 'متصل ومتزامن');
@@ -1628,20 +1295,11 @@
 
         /* ================= INITIALIZATION ================= */
         window.onload = function() {
-            applySavedThemeUI();
             loadStoredData();
             initDateDefaults();
             startPortalClock();
+            lockDashboardToEmployeeView();
             refreshAllViews();
-
-            const wasUnlocked = localStorage.getItem(DASHBOARD_UNLOCKED_STORAGE_KEY) === '1';
-            const savedTab = localStorage.getItem(ACTIVE_TAB_STORAGE_KEY);
-
-            if (wasUnlocked) {
-                unlockDashboardView(VALID_TABS.includes(savedTab) ? savedTab : 'tab1');
-            } else {
-                lockDashboardToEmployeeView('welcome');
-            }
 
             fbAuth.onAuthStateChanged((user) => {
                 const gate = document.getElementById('authGateModal');
@@ -1665,12 +1323,9 @@
                 try {
                     const parsed = JSON.parse(stored);
                     appData = {
-                        employees: Array.isArray(parsed.employees)
-                            ? parsed.employees.map(e => ({ ...e, photoUrl: e.photoUrl || '' }))
-                            : [],
+                        employees: Array.isArray(parsed.employees) ? parsed.employees : [],
                         logs: Array.isArray(parsed.logs) ? parsed.logs : [],
-                        dashboardPin: parsed.dashboardPin || DEFAULT_DASHBOARD_PIN,
-                        brandLogoUrl: sanitizePhotoUrl(parsed.brandLogoUrl || '')
+                        dashboardPin: parsed.dashboardPin || DEFAULT_DASHBOARD_PIN
                     };
                 } catch(e) {
                     console.error("Error loading localStorage", e);
@@ -1691,7 +1346,7 @@
             const yyyy = today.getFullYear();
             const mm = String(today.getMonth() + 1).padStart(2, '0');
             const dd = String(today.getDate()).padStart(2, '0');
-
+            
             const todayStr = `${yyyy}-${mm}-${dd}`;
             const firstDayStr = `${yyyy}-${mm}-01`;
 
@@ -1711,35 +1366,25 @@
         }
 
         /* ================= THEME TOGGLE ================= */
-        function applySavedThemeUI() {
+        function toggleTheme() {
             const html = document.documentElement;
             const icon = document.getElementById('themeIcon');
             const text = document.getElementById('themeText');
-            const isDark = html.classList.contains('dark');
 
-            if (icon) icon.className = isDark ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
-            if (text) text.innerText = isDark ? 'الوضع الليلي' : 'الوضع النهارى';
-        }
-
-        function toggleTheme() {
-            const html = document.documentElement;
-            const goingDark = !html.classList.contains('dark');
-            html.classList.toggle('dark', goingDark);
-            try {
-                localStorage.setItem(THEME_STORAGE_KEY, goingDark ? 'dark' : 'light');
-            } catch (e) {}
-            applySavedThemeUI();
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                icon.className = 'fa-solid fa-sun';
+                text.innerText = 'الوضع النهارى';
+            } else {
+                html.classList.add('dark');
+                icon.className = 'fa-solid fa-moon';
+                text.innerText = 'الوضع الليلي';
+            }
         }
 
         /* ================= TAB NAVIGATION ================= */
         function switchTab(tabId) {
             if (!isDashboardUnlocked) return;
-            if (!VALID_TABS.includes(tabId)) tabId = 'tab1';
-
-            try {
-                localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, tabId);
-            } catch (e) {}
-
             document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.classList.remove('bg-glitch-purple', 'text-white', 'shadow-md', 'shadow-glitch-purple/20');
@@ -1768,12 +1413,11 @@
             const dailyHours = parseFloat(document.getElementById('empDailyHours').value);
             const offDays = parseInt(document.getElementById('empOffDays').value);
             const salary = parseFloat(document.getElementById('empSalary').value);
-            const photoUrl = sanitizePhotoUrl(document.getElementById('empPhotoUrl').value);
 
             if (id) {
                 const index = appData.employees.findIndex(emp => emp.id === id);
                 if (index !== -1) {
-                    appData.employees[index] = { id, name, dailyHours, offDays, salary, photoUrl };
+                    appData.employees[index] = { id, name, dailyHours, offDays, salary };
                 }
                 showToast('تم تحديث بيانات الموظف بنجاح');
             } else {
@@ -1782,8 +1426,7 @@
                     name,
                     dailyHours,
                     offDays,
-                    salary,
-                    photoUrl
+                    salary
                 };
                 appData.employees.push(newEmp);
                 showToast('تم إضافة الموظف الجديد بنجاح');
@@ -1794,8 +1437,7 @@
             renderEmployeesTable();
             renderPerformanceAnalytics();
             renderPayrollAnalytics();
-            if (portalStep === 'grid') renderPortalEmployeesGrid();
-            if (portalStep === 'action') updateEmployeePortalStatus();
+            updateEmployeePortalStatus();
         }
 
         function resetEmployeeForm() {
@@ -1804,7 +1446,6 @@
             document.getElementById('empDailyHours').value = 9;
             document.getElementById('empOffDays').value = 4;
             document.getElementById('empSalary').value = '';
-            document.getElementById('empPhotoUrl').value = '';
             document.getElementById('empSubmitBtn').innerText = 'حفظ الموظف';
         }
 
@@ -1822,7 +1463,7 @@
                 tr.className = "hover:bg-gray-50 dark:hover:bg-gray-800/40";
                 tr.innerHTML = `
                     <td class="p-3 font-bold text-gray-400">${index + 1}</td>
-                    <td class="p-3">${renderEmployeeBadgeHtml(emp, 'w-10 h-10')}</td>
+                    <td class="p-3 font-bold text-glitch-purple dark:text-glitch-neon">${emp.name}</td>
                     <td class="p-3">${emp.dailyHours} ساعات / يوم</td>
                     <td class="p-3">${emp.offDays} أيام / شهر</td>
                     <td class="p-3 font-bold">${emp.salary.toLocaleString()} ج.م</td>
@@ -1848,7 +1489,6 @@
             document.getElementById('empDailyHours').value = emp.dailyHours;
             document.getElementById('empOffDays').value = emp.offDays;
             document.getElementById('empSalary').value = emp.salary;
-            document.getElementById('empPhotoUrl').value = emp.photoUrl || '';
             document.getElementById('empSubmitBtn').innerText = 'تحديث بيانات الموظف';
         }
 
@@ -1856,26 +1496,22 @@
             showConfirmModal('هل أنت متأكد من حذف هذا الموظف مع كافة سجلاته؟', () => {
                 appData.employees = appData.employees.filter(e => e.id !== id);
                 appData.logs = appData.logs.filter(l => l.empId !== id);
-                if (selectedPortalEmpId === id) {
-                    selectedPortalEmpId = '';
-                    if (portalStep === 'action') setPortalStep('grid');
-                }
                 saveData();
                 renderEmployeesTable();
                 renderPerformanceAnalytics();
                 renderPayrollAnalytics();
-                if (portalStep === 'grid') renderPortalEmployeesGrid();
+                updateEmployeePortalStatus();
                 showToast('تم حذف الموظف وسجلاته');
             });
         }
 
         function populateEmpDropdowns() {
-            const selects = ['perfEmpSelect', 'attEmpSelect', 'finEmpSelect', 'logFilterEmp', 'reportEmpSelect', 'receiptEmpSelect'];
-
+            const selects = ['portalEmpSelect', 'perfEmpSelect', 'attEmpSelect', 'finEmpSelect', 'logFilterEmp', 'reportEmpSelect', 'receiptEmpSelect'];
+            
             selects.forEach(sId => {
                 const select = document.getElementById(sId);
                 if (!select) return;
-
+                
                 const currentVal = select.value;
                 select.innerHTML = '';
 
@@ -2144,7 +1780,7 @@
                 rowsHtml += `
                     <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition">
                         <td class="p-3 font-bold text-gray-400">${idx + 1}</td>
-                        <td class="p-3">${renderEmployeeBadgeHtml(emp, 'w-9 h-9')}</td>
+                        <td class="p-3 font-bold text-glitch-purple dark:text-glitch-neon">${emp.name}</td>
                         <td class="p-3 font-bold">${rSalary.toLocaleString()} ج.م</td>
                         <td class="p-3 font-bold text-emerald-500">${rBonus > 0 ? '+' + rBonus.toLocaleString() + ' ج.م' : '0 ج.م'}</td>
                         <td class="p-3 font-bold text-rose-500">${rDeduction > 0 ? '-' + rDeduction.toLocaleString() + ' ج.م' : '0 ج.م'}</td>
@@ -2373,8 +2009,7 @@
             renderLogsTable();
             renderPerformanceAnalytics();
             renderPayrollAnalytics();
-            if (portalStep === 'grid') renderPortalEmployeesGrid();
-            if (portalStep === 'action') updateEmployeePortalStatus();
+            updateEmployeePortalStatus();
         }
 
         function handleFinancialSubmit(e) {
@@ -2446,6 +2081,7 @@
             tbody.innerHTML = '';
             filtered.forEach(log => {
                 const emp = appData.employees.find(e => e.id === log.empId);
+                const empName = emp ? emp.name : 'موظف محذوف';
                 const detail = log.type === 'attendance'
                     ? `${log.inTime || '-'} → ${log.outTime || 'جاري العمل'} (${log.hoursWorked || 0} ساعة)`
                     : `${Number(log.amount).toLocaleString()} ج.م`;
@@ -2454,7 +2090,7 @@
                 tr.className = 'hover:bg-gray-50 dark:hover:bg-gray-800/40';
                 tr.innerHTML = `
                     <td class="p-3 text-xs font-semibold">${log.date}</td>
-                    <td class="p-3">${renderEmployeeBadgeHtml(emp, 'w-8 h-8')}</td>
+                    <td class="p-3 font-bold">${empName}</td>
                     <td class="p-3">${typeLabels[log.type] || log.type}</td>
                     <td class="p-3 font-bold text-xs">${detail}</td>
                     <td class="p-3 text-xs text-gray-500">${log.notes || '-'}</td>
@@ -2475,8 +2111,7 @@
                 renderLogsTable();
                 renderPerformanceAnalytics();
                 renderPayrollAnalytics();
-                if (portalStep === 'grid') renderPortalEmployeesGrid();
-                if (portalStep === 'action') updateEmployeePortalStatus();
+                updateEmployeePortalStatus();
                 showToast('تم حذف السجل بنجاح');
             });
         }
@@ -2544,7 +2179,7 @@
                         }
                     }
 
-                    const statusBadge = isPresent
+                    const statusBadge = isPresent 
                         ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/10 text-emerald-500">حضور</span>`
                         : (isPaidOffDay
                             ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-500/10 text-blue-500">إجازة</span>`
@@ -2552,14 +2187,14 @@
 
                     const attTimes = isPresent ? `${attLog.inTime || '-'} - ${attLog.outTime || 'جاري العمل'}` : '-';
                     const hours = isPresent ? (attLog.outTime ? `${attLog.hoursWorked} س` : 'جاري') : '-';
-
+                    
                     const logNotes = dayLogs.map(l => l.notes).filter(Boolean).join(' | ');
                     const finalNotes = [logNotes, ...extraNotes].filter(Boolean).join(' - ') || '-';
 
                     rowsHtml += `
                         <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40">
                             <td class="p-3 text-xs font-medium">${dStr}</td>
-                            <td class="p-3">${renderEmployeeBadgeHtml(emp, 'w-8 h-8')}</td>
+                            <td class="p-3 font-bold">${emp.name}</td>
                             <td class="p-3">${statusBadge}</td>
                             <td class="p-3 text-xs">${attTimes}</td>
                             <td class="p-3 font-semibold">${hours}</td>
@@ -2599,9 +2234,6 @@
 
             const datesList = getDatesList(dateFrom, dateTo);
             const targetEmps = (empId === 'ALL') ? appData.employees : appData.employees.filter(e => e.id === empId);
-            const singleEmp = targetEmps.length === 1 ? targetEmps[0] : null;
-            const singleEmpPhoto = singleEmp ? sanitizePhotoUrl(singleEmp.photoUrl) : '';
-            const brandLogoUrl = getBrandLogoUrl();
 
             let aggRequiredHours = 0;
             let aggActualHours = 0;
@@ -2691,30 +2323,16 @@
                 text-align: right;
             `;
 
-            const pdfBrandAvatar = brandLogoUrl
-                ? `<img src="${brandLogoUrl}" alt="جليتش بلايستيشن وكافيه" style="width: 46px; height: 46px; border-radius: 12px; object-fit: cover; border: 2px solid #7c3aed; display: inline-block; vertical-align: middle; margin-left: 10px;">`
-                : '';
-
-            const pdfHeaderEmpAvatar = singleEmpPhoto
-                ? `<img src="${singleEmpPhoto}" alt="${empName}" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; object-position: center top; border: 2px solid #7c3aed; display: inline-block; vertical-align: middle; margin-left: 8px;">`
-                : '';
-
             pdfContainer.innerHTML = `
                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #7c3aed; padding-bottom: 10px; margin-bottom: 12px;">
-                    <div style="display: flex; align-items: center;">
-                        ${pdfBrandAvatar}
-                        <div>
-                            <h1 style="margin: 0; font-size: 19px; font-weight: 900; color: #7c3aed;">جليتش بلايستيشن وكافيه</h1>
-                            <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b; font-weight: 600;">التقرير الشامل للحضور والانصراف والحركات المالية</p>
-                        </div>
+                    <div>
+                        <h1 style="margin: 0; font-size: 19px; font-weight: 900; color: #7c3aed;">جليتش بلايستيشن وكافيه</h1>
+                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b; font-weight: 600;">التقرير الشامل للحضور والانصراف والحركات المالية</p>
                     </div>
-                    <div style="text-align: left; font-size: 11px; color: #334155; display: flex; align-items: center; gap: 8px;">
-                        ${pdfHeaderEmpAvatar}
-                        <div>
-                            <div><strong>الموظف:</strong> ${empName}</div>
-                            <div><strong>الفترة:</strong> من ${dateFrom} إلى ${dateTo}</div>
-                            <div style="color: #64748b; font-size: 10px;">تاريخ الاستخراج: ${printNow}</div>
-                        </div>
+                    <div style="text-align: left; font-size: 11px; color: #334155;">
+                        <div><strong>الموظف:</strong> ${empName}</div>
+                        <div><strong>الفترة:</strong> من ${dateFrom} إلى ${dateTo}</div>
+                        <div style="color: #64748b; font-size: 10px;">تاريخ الاستخراج: ${printNow}</div>
                     </div>
                 </div>
 
@@ -2824,11 +2442,6 @@
             const emp = appData.employees.find(e => e.id === empId);
             if (!emp) return;
 
-            const brandLogoUrl = getBrandLogoUrl();
-            const receiptBrandHtml = brandLogoUrl
-                ? `<div style="margin-bottom:4px;"><img src="${brandLogoUrl}" alt="جليتش بلايستيشن وكافيه" style="width:44px; height:44px; border-radius:10px; object-fit:cover; border:1.5px solid #000; display:inline-block;"></div>`
-                : '';
-
             const datesList = getDatesList(dateFrom, dateTo);
             const summary = computeEmployeePeriodSummary(emp, datesList);
 
@@ -2894,7 +2507,6 @@
 
             printContainer.innerHTML = `
                 <div style="text-align: center; border-bottom: 2px dashed #000; padding-bottom: 8px; margin-bottom: 8px; font-weight: 900;">
-                    ${receiptBrandHtml}
                     <div style="font-size: 15px; font-weight: 900;">جليتش بلايستيشن وكافيه</div>
                     <div style="font-size: 10px; font-weight: 900;">GLITCH PLAYSTATION & CAFE</div>
                     <div style="font-size: 9px; margin-top:2px; font-weight: 900;">إيصال تسوية راتب وحسابات موظف</div>
@@ -2908,7 +2520,7 @@
 
                 <div style="border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 4px 0; margin-bottom: 8px; font-weight: 800;">
                     <div style="font-weight: 900; text-align: center; margin-bottom: 4px;">ملخص الاستحقاقات والاستقطاعات</div>
-
+                    
                     <div style="display:flex; justify-content:space-between;">
                         <span>ساعات إضافية (${summary.overtimeHours.toFixed(1)}س):</span>
                         <span>+${Math.round(summary.overtimeVal)} ج.م</span>
@@ -3037,10 +2649,9 @@
                         const imported = JSON.parse(e.target.result);
                         if (imported.employees && imported.logs) {
                             appData = {
-                                employees: imported.employees.map(emp => ({ ...emp, photoUrl: emp.photoUrl || '' })),
+                                employees: imported.employees,
                                 logs: imported.logs,
-                                dashboardPin: imported.dashboardPin || getDashboardPin(),
-                                brandLogoUrl: sanitizePhotoUrl(imported.brandLogoUrl || '')
+                                dashboardPin: imported.dashboardPin || getDashboardPin()
                             };
                             saveData();
                             refreshAllViews();
@@ -3058,10 +2669,9 @@
                     const imported = JSON.parse(codeInput);
                     if (imported.employees && imported.logs) {
                         appData = {
-                            employees: imported.employees.map(emp => ({ ...emp, photoUrl: emp.photoUrl || '' })),
+                            employees: imported.employees,
                             logs: imported.logs,
-                            dashboardPin: imported.dashboardPin || getDashboardPin(),
-                            brandLogoUrl: sanitizePhotoUrl(imported.brandLogoUrl || '')
+                            dashboardPin: imported.dashboardPin || getDashboardPin()
                         };
                         saveData();
                         refreshAllViews();
@@ -3081,9 +2691,7 @@
         function confirmResetAllData() {
             showConfirmModal('تنبيه هام جداً: هل أنت متأكد تماماً من مسح كافة البيانات؟ سيتم تصفير الموظفين والسجلات محلياً وعلى السحابة نهائياً!', () => {
                 localStorage.removeItem(STORAGE_KEY);
-                appData = { employees: [], logs: [], dashboardPin: getDashboardPin(), brandLogoUrl: getBrandLogoUrl() };
-                selectedPortalEmpId = '';
-                if (portalStep === 'action') setPortalStep('grid');
+                appData = { employees: [], logs: [], dashboardPin: getDashboardPin() };
                 saveData();
                 refreshAllViews();
                 showToast('تم مسح جميع البيانات بنجاح للبدء من جديد.');
