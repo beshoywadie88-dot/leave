@@ -156,6 +156,46 @@
         </div>
     </div>
 
+    <!-- Dashboard PIN Modal (Hidden Admin Gate) -->
+    <div id="dashboardPinModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white dark:bg-glitch-darkCard border border-gray-200 dark:border-glitch-darkBorder rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between border-b border-gray-100 dark:border-glitch-darkBorder pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-glitch-purple/15 text-glitch-purple dark:text-glitch-neon flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-black">دخول لوحة التحكم</h3>
+                        <p class="text-[11px] text-gray-500">أدخل الرقم السري للإدارة</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeDashboardPinModal()" class="w-8 h-8 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="verifyDashboardPin(event)" class="space-y-4">
+                <div>
+                    <input type="password" id="dashboardPinInput" inputmode="numeric" autocomplete="off" required placeholder="••••"
+                        class="w-full px-4 py-3 rounded-2xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-center text-xl font-black tracking-widest focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                </div>
+
+                <div id="dashboardPinError" class="hidden text-xs font-bold text-rose-500 bg-rose-500/10 border border-rose-500/30 p-2.5 rounded-xl text-center">
+                    الرقم السري غير صحيح
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeDashboardPinModal()" class="flex-1 py-2.5 rounded-xl text-xs font-bold border border-gray-300 dark:border-glitch-darkBorder hover:bg-gray-100 dark:hover:bg-gray-800">
+                        إلغاء
+                    </button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-glitch-purple to-glitch-pink text-white hover:opacity-95 shadow-md">
+                        دخول
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Toast Notification Banner -->
     <div id="toastBanner" class="fixed bottom-5 left-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0 no-print">
         <div id="toastContent" class="px-5 py-3.5 rounded-2xl shadow-2xl border flex items-center gap-3 text-sm font-bold bg-white dark:bg-glitch-darkCard border-glitch-purple text-gray-800 dark:text-white">
@@ -202,6 +242,12 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Discreet Icon-Only Button for Hidden Dashboard Access -->
+                <button id="secretAdminBtn" type="button" onclick="handleSecretAdminTrigger()" aria-label="Dashboard"
+                    class="w-9 h-9 rounded-xl bg-gray-100/70 dark:bg-gray-800/50 text-gray-400/50 dark:text-gray-600/60 hover:text-gray-500 dark:hover:text-gray-400 transition flex items-center justify-center text-xs">
+                    <i id="secretAdminIcon" class="fa-solid fa-sliders"></i>
+                </button>
+
                 <button id="themeToggleBtn" onclick="toggleTheme()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-amber-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition flex items-center gap-2 text-sm font-semibold">
                     <i id="themeIcon" class="fa-solid fa-moon"></i>
                     <span id="themeText" class="hidden sm:inline">الوضع الليلي</span>
@@ -213,7 +259,7 @@
             </div>
         </div>
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-auto">
+        <div id="tabsNavWrapper" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-auto">
             <nav class="flex space-x-2 space-x-reverse border-t border-gray-100 dark:border-glitch-darkBorder/50 py-2" id="tabsNav">
                 <button onclick="switchTab('tab1')" id="nav-tab1" class="tab-btn active px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all duration-200 bg-glitch-purple text-white shadow-md shadow-glitch-purple/20">
                     <i class="fa-solid fa-users"></i> الموظفون والأداء
@@ -237,8 +283,49 @@
     <!-- Main Dynamic Content Container -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 flex-grow w-full">
 
+        <!-- ================= DEFAULT VIEW: EMPLOYEE CHECK-IN / CHECK-OUT PORTAL ================= -->
+        <section id="employeePortalView" class="max-w-xl mx-auto py-4 space-y-6">
+            <div class="bg-white dark:bg-glitch-darkCard p-6 sm:p-8 rounded-3xl border border-gray-200 dark:border-glitch-darkBorder shadow-2xl space-y-6">
+                <div class="text-center space-y-2 border-b border-gray-100 dark:border-glitch-darkBorder pb-5">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-3xl shadow-lg shadow-glitch-purple/30">
+                        <i class="fa-solid fa-fingerprint"></i>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-black">تسجيل الحضور والانصراف</h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 font-semibold">اختر اسمك وسجّل بداية ونهاية ورديتك</p>
+
+                    <div class="pt-2 flex flex-wrap items-center justify-center gap-3 text-xs font-extrabold">
+                        <span id="portalLiveDate" class="px-3 py-1 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"></span>
+                        <span id="portalLiveClock" class="px-3.5 py-1 rounded-xl bg-glitch-purple/10 text-glitch-purple dark:text-glitch-neon font-mono text-sm" dir="ltr"></span>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold mb-2 text-gray-600 dark:text-gray-300">اختر اسم الموظف</label>
+                        <select id="portalEmpSelect" onchange="updateEmployeePortalStatus()" class="w-full px-4 py-3.5 rounded-2xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm font-bold focus:ring-2 focus:ring-glitch-purple focus:outline-none"></select>
+                    </div>
+
+                    <!-- Today's Status Card for Selected Employee -->
+                    <div id="portalStatusCard" class="p-4 rounded-2xl border border-gray-200 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800/70 space-y-2 text-xs font-bold"></div>
+
+                    <!-- Action Buttons -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                        <button type="button" id="portalCheckInBtn" onclick="handlePortalCheckIn()" class="py-4 px-4 rounded-2xl text-sm font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/20 transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                            <i class="fa-solid fa-right-to-bracket"></i>
+                            <span>تسجيل حضور</span>
+                        </button>
+
+                        <button type="button" id="portalCheckOutBtn" onclick="handlePortalCheckOut()" class="py-4 px-4 rounded-2xl text-sm font-black bg-gradient-to-r from-glitch-purple to-glitch-pink hover:opacity-95 text-white shadow-lg shadow-glitch-purple/20 transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                            <span>تسجيل انصراف</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <!-- ================= TAB 1: EMPLOYEES & PERFORMANCE ================= -->
-        <section id="tab1" class="tab-content space-y-6">
+        <section id="tab1" class="tab-content space-y-6 hidden">
             <!-- Add Employee Form -->
             <div class="bg-white dark:bg-glitch-darkCard p-6 rounded-2xl border border-gray-200 dark:border-glitch-darkBorder shadow-xl">
                 <div class="flex items-center gap-3 mb-5 border-b border-gray-100 dark:border-glitch-darkBorder pb-3">
@@ -663,6 +750,21 @@
                     </div>
                 </div>
 
+                <!-- Dashboard PIN Settings Card -->
+                <div class="mt-6 p-5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-glitch-darkBorder space-y-3">
+                    <h3 class="font-bold text-sm flex items-center gap-2 text-glitch-purple dark:text-glitch-neon">
+                        <i class="fa-solid fa-key"></i> الرقم السري للدخول إلى الداشبورد
+                    </h3>
+                    <p class="text-xs text-gray-500">تغيير الرقم السري المطلوب عند الضغط على الزر المخفي للدخول إلى لوحة التحكم.</p>
+                    <form onsubmit="handleUpdateDashboardPin(event)" class="flex flex-wrap items-center gap-2">
+                        <input type="text" id="newDashboardPinInput" inputmode="numeric" minlength="4" maxlength="12" required placeholder="أدخل الرقم السري الجديد (الافتراضي: 1234)"
+                            class="px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 text-xs font-bold focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700">
+                            <i class="fa-solid fa-floppy-disk pl-1"></i> حفظ الرقم السري
+                        </button>
+                    </form>
+                </div>
+
                 <!-- Danger Zone: Reset All Data -->
                 <div class="mt-8 pt-6 border-t border-red-200 dark:border-red-900/30 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-red-50 dark:bg-red-950/20 p-4 rounded-xl">
                     <div>
@@ -699,6 +801,266 @@
         const CLOUD_DATA_PATH = 'glitch_cafe_data/v1';
         let cloudSyncRef = null;
         let isApplyingRemoteUpdate = false;
+
+        /* ================= VIEW MODE & DASHBOARD PIN ================= */
+        const DEFAULT_DASHBOARD_PIN = '1234';
+        let isDashboardUnlocked = false;
+        let portalClockInterval = null;
+
+        function getDashboardPin() {
+            return (appData && appData.dashboardPin) ? String(appData.dashboardPin) : DEFAULT_DASHBOARD_PIN;
+        }
+
+        function handleSecretAdminTrigger() {
+            if (isDashboardUnlocked) {
+                lockDashboardToEmployeeView();
+            } else {
+                openDashboardPinModal();
+            }
+        }
+
+        function openDashboardPinModal() {
+            const modal = document.getElementById('dashboardPinModal');
+            const input = document.getElementById('dashboardPinInput');
+            const err = document.getElementById('dashboardPinError');
+            if (!modal || !input) return;
+
+            err.classList.add('hidden');
+            input.value = '';
+            modal.classList.remove('hidden');
+            setTimeout(() => input.focus(), 50);
+        }
+
+        function closeDashboardPinModal() {
+            const modal = document.getElementById('dashboardPinModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function verifyDashboardPin(e) {
+            e.preventDefault();
+            const input = document.getElementById('dashboardPinInput');
+            const err = document.getElementById('dashboardPinError');
+            const entered = (input.value || '').trim();
+
+            if (entered === getDashboardPin()) {
+                closeDashboardPinModal();
+                unlockDashboardView();
+                showToast('تم فتح لوحة التحكم');
+            } else {
+                err.classList.remove('hidden');
+                input.value = '';
+                input.focus();
+            }
+        }
+
+        function unlockDashboardView() {
+            isDashboardUnlocked = true;
+            document.getElementById('employeePortalView').classList.add('hidden');
+            document.getElementById('tabsNavWrapper').classList.remove('hidden');
+
+            const btn = document.getElementById('secretAdminBtn');
+            const icon = document.getElementById('secretAdminIcon');
+            if (btn && icon) {
+                btn.className = 'w-9 h-9 rounded-xl bg-glitch-purple/15 text-glitch-purple dark:text-glitch-neon hover:bg-glitch-purple hover:text-white transition flex items-center justify-center text-xs';
+                icon.className = 'fa-solid fa-user-clock';
+            }
+
+            switchTab('tab1');
+        }
+
+        function lockDashboardToEmployeeView() {
+            isDashboardUnlocked = false;
+            document.getElementById('tabsNavWrapper').classList.add('hidden');
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('employeePortalView').classList.remove('hidden');
+
+            const btn = document.getElementById('secretAdminBtn');
+            const icon = document.getElementById('secretAdminIcon');
+            if (btn && icon) {
+                btn.className = 'w-9 h-9 rounded-xl bg-gray-100/70 dark:bg-gray-800/50 text-gray-400/50 dark:text-gray-600/60 hover:text-gray-500 dark:hover:text-gray-400 transition flex items-center justify-center text-xs';
+                icon.className = 'fa-solid fa-sliders';
+            }
+
+            updateEmployeePortalStatus();
+        }
+
+        function handleUpdateDashboardPin(e) {
+            e.preventDefault();
+            const input = document.getElementById('newDashboardPinInput');
+            const newPin = (input.value || '').trim();
+            if (newPin.length < 4) {
+                showToast('يجب أن يتكون الرقم السري من 4 أرقام على الأقل', 'error');
+                return;
+            }
+            appData.dashboardPin = newPin;
+            saveData();
+            input.value = '';
+            showToast('تم تحديث الرقم السري للداشبورد بنجاح');
+        }
+
+        /* ================= EMPLOYEE PORTAL LOGIC ================= */
+        function getTodayDateStr() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function getCurrentTimeHHMM() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            return `${hh}:${min}`;
+        }
+
+        function startPortalClock() {
+            const clockEl = document.getElementById('portalLiveClock');
+            const dateEl = document.getElementById('portalLiveDate');
+            if (!clockEl || !dateEl) return;
+
+            const tick = () => {
+                const now = new Date();
+                dateEl.innerText = now.toLocaleDateString('ar-EG', {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                });
+                clockEl.innerText = now.toLocaleTimeString('en-GB', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
+            };
+
+            tick();
+            if (portalClockInterval) clearInterval(portalClockInterval);
+            portalClockInterval = setInterval(tick, 1000);
+        }
+
+        function updateEmployeePortalStatus() {
+            const select = document.getElementById('portalEmpSelect');
+            const card = document.getElementById('portalStatusCard');
+            const inBtn = document.getElementById('portalCheckInBtn');
+            const outBtn = document.getElementById('portalCheckOutBtn');
+            if (!select || !card || !inBtn || !outBtn) return;
+
+            const empId = select.value;
+            if (!empId) {
+                card.innerHTML = `<div class="text-center text-gray-400">لا يوجد موظفون مسجلون حالياً</div>`;
+                inBtn.disabled = true;
+                outBtn.disabled = true;
+                return;
+            }
+
+            const todayStr = getTodayDateStr();
+            const todayLog = appData.logs.find(
+                l => l.empId === empId && l.date === todayStr && l.type === 'attendance'
+            );
+
+            if (!todayLog) {
+                inBtn.disabled = false;
+                outBtn.disabled = true;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-500 dark:text-gray-400">حالة اليوم (${todayStr}):</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-500">لم يسجل حضور بعد</span>
+                    </div>
+                `;
+            } else if (todayLog.inTime && !todayLog.outTime) {
+                inBtn.disabled = true;
+                outBtn.disabled = false;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-500 dark:text-gray-400">حالة اليوم (${todayStr}):</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-500">مسجل حضور - في انتظار الانصراف</span>
+                    </div>
+                    <div class="text-gray-700 dark:text-gray-200 pt-1">وقت الحضور: <span class="text-emerald-500 font-black" dir="ltr">${todayLog.inTime}</span></div>
+                `;
+            } else {
+                inBtn.disabled = true;
+                outBtn.disabled = true;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-500 dark:text-gray-400">حالة اليوم (${todayStr}):</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-glitch-neon/15 text-glitch-neon">مكتمل (حضور وانصراف)</span>
+                    </div>
+                    <div class="flex flex-wrap justify-between gap-2 pt-1 text-gray-700 dark:text-gray-200">
+                        <span>حضور: <strong dir="ltr">${todayLog.inTime}</strong></span>
+                        <span>انصراف: <strong dir="ltr">${todayLog.outTime}</strong></span>
+                        <span>الإجمالي: <strong class="text-glitch-purple dark:text-glitch-neon">${todayLog.hoursWorked} ساعة</strong></span>
+                    </div>
+                `;
+            }
+        }
+
+        function handlePortalCheckIn() {
+            const empId = document.getElementById('portalEmpSelect').value;
+            const emp = appData.employees.find(e => e.id === empId);
+            if (!emp) return;
+
+            const todayStr = getTodayDateStr();
+            const nowTime = getCurrentTimeHHMM();
+
+            const existingIdx = appData.logs.findIndex(
+                l => l.empId === empId && l.date === todayStr && l.type === 'attendance'
+            );
+
+            if (existingIdx !== -1) {
+                showToast('تم تسجيل حضور هذا الموظف اليوم بالفعل', 'error');
+                updateEmployeePortalStatus();
+                return;
+            }
+
+            appData.logs.push({
+                id: 'log_' + Date.now(),
+                empId,
+                date: todayStr,
+                type: 'attendance',
+                inTime: nowTime,
+                outTime: '',
+                hoursWorked: 0,
+                notes: 'تسجيل حضور من واجهة الموظف'
+            });
+
+            saveData();
+            refreshAllViews();
+            showToast(`تم تسجيل حضور ${emp.name} الساعة ${nowTime}`);
+        }
+
+        function handlePortalCheckOut() {
+            const empId = document.getElementById('portalEmpSelect').value;
+            const emp = appData.employees.find(e => e.id === empId);
+            if (!emp) return;
+
+            const todayStr = getTodayDateStr();
+            const nowTime = getCurrentTimeHHMM();
+
+            const existingIdx = appData.logs.findIndex(
+                l => l.empId === empId && l.date === todayStr && l.type === 'attendance'
+            );
+
+            if (existingIdx === -1) {
+                showToast('يجب تسجيل الحضور أولاً قبل تسجيل الانصراف', 'error');
+                updateEmployeePortalStatus();
+                return;
+            }
+
+            const logItem = appData.logs[existingIdx];
+            const hoursWorked = computeHoursBetween(logItem.inTime, nowTime);
+
+            appData.logs[existingIdx] = {
+                ...logItem,
+                outTime: nowTime,
+                hoursWorked,
+                notes: 'حضور وانصراف (واجهة الموظف)'
+            };
+
+            saveData();
+            refreshAllViews();
+            showToast(`تم تسجيل انصراف ${emp.name} الساعة ${nowTime} (${hoursWorked} ساعة)`);
+        }
 
         /* ================= PERIOD & MONTHS HELPER ================= */
         function getMonthsMultiplier(dateFrom, dateTo) {
@@ -821,12 +1183,14 @@
                 { id: 'emp_1', name: 'أحمد علي', dailyHours: 9, offDays: 4, salary: 6000 },
                 { id: 'emp_2', name: 'مينا سمير', dailyHours: 8, offDays: 4, salary: 5500 }
             ],
-            logs: getInitialDemoLogs()
+            logs: getInitialDemoLogs(),
+            dashboardPin: DEFAULT_DASHBOARD_PIN
         };
 
         function refreshAllViews() {
             renderEmployeesTable();
             populateEmpDropdowns();
+            updateEmployeePortalStatus();
             renderLogsTable();
             renderPerformanceAnalytics();
             renderPayrollAnalytics();
@@ -866,11 +1230,12 @@
         }
 
         function handleFirebaseLogout() {
-            showConfirmModal('هل تريد تسجيل الخروج من حساب الإدارة على هذا الجهاز؟', () => {
+            showConfirmModal('هل تريد تسجيل الخروج من حساب المزامنة على هذا الجهاز؟', () => {
                 if (cloudSyncRef) {
                     cloudSyncRef.off();
                     cloudSyncRef = null;
                 }
+                lockDashboardToEmployeeView();
                 fbAuth.signOut().then(() => {
                     showToast('تم تسجيل الخروج بنجاح');
                 });
@@ -896,7 +1261,8 @@
                     isApplyingRemoteUpdate = true;
                     appData = {
                         employees: Array.isArray(remoteVal.employees) ? remoteVal.employees : [],
-                        logs: Array.isArray(remoteVal.logs) ? remoteVal.logs : []
+                        logs: Array.isArray(remoteVal.logs) ? remoteVal.logs : [],
+                        dashboardPin: remoteVal.dashboardPin || appData.dashboardPin || DEFAULT_DASHBOARD_PIN
                     };
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
                     refreshAllViews();
@@ -917,6 +1283,7 @@
             fbDb.ref(CLOUD_DATA_PATH).set({
                 employees: appData.employees || [],
                 logs: appData.logs || [],
+                dashboardPin: getDashboardPin(),
                 updatedAt: Date.now()
             }).then(() => {
                 updateSyncBadge('online', 'متصل ومتزامن');
@@ -930,6 +1297,8 @@
         window.onload = function() {
             loadStoredData();
             initDateDefaults();
+            startPortalClock();
+            lockDashboardToEmployeeView();
             refreshAllViews();
 
             fbAuth.onAuthStateChanged((user) => {
@@ -955,7 +1324,8 @@
                     const parsed = JSON.parse(stored);
                     appData = {
                         employees: Array.isArray(parsed.employees) ? parsed.employees : [],
-                        logs: Array.isArray(parsed.logs) ? parsed.logs : []
+                        logs: Array.isArray(parsed.logs) ? parsed.logs : [],
+                        dashboardPin: parsed.dashboardPin || DEFAULT_DASHBOARD_PIN
                     };
                 } catch(e) {
                     console.error("Error loading localStorage", e);
@@ -1014,6 +1384,7 @@
 
         /* ================= TAB NAVIGATION ================= */
         function switchTab(tabId) {
+            if (!isDashboardUnlocked) return;
             document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.classList.remove('bg-glitch-purple', 'text-white', 'shadow-md', 'shadow-glitch-purple/20');
@@ -1066,6 +1437,7 @@
             renderEmployeesTable();
             renderPerformanceAnalytics();
             renderPayrollAnalytics();
+            updateEmployeePortalStatus();
         }
 
         function resetEmployeeForm() {
@@ -1128,12 +1500,13 @@
                 renderEmployeesTable();
                 renderPerformanceAnalytics();
                 renderPayrollAnalytics();
+                updateEmployeePortalStatus();
                 showToast('تم حذف الموظف وسجلاته');
             });
         }
 
         function populateEmpDropdowns() {
-            const selects = ['perfEmpSelect', 'attEmpSelect', 'finEmpSelect', 'logFilterEmp', 'reportEmpSelect', 'receiptEmpSelect'];
+            const selects = ['portalEmpSelect', 'perfEmpSelect', 'attEmpSelect', 'finEmpSelect', 'logFilterEmp', 'reportEmpSelect', 'receiptEmpSelect'];
             
             selects.forEach(sId => {
                 const select = document.getElementById(sId);
@@ -1260,7 +1633,6 @@
             let manualDeduction = 0;
             let manualAdvance = 0;
 
-            // Track paid off days separately for each calendar month (YYYY-MM)
             const usedOffDaysByMonth = {};
 
             datesList.forEach(dStr => {
@@ -1280,9 +1652,11 @@
                     workedDays++;
                     const hrs = Number(attLog.hoursWorked || 0);
                     actualWorkedHours += hrs;
-                    const diff = hrs - dailyHours;
-                    if (diff > 0) overtimeHours += diff;
-                    else if (diff < 0) deficitHours += Math.abs(diff);
+                    if (attLog.outTime) {
+                        const diff = hrs - dailyHours;
+                        if (diff > 0) overtimeHours += diff;
+                        else if (diff < 0) deficitHours += Math.abs(diff);
+                    }
                 } else {
                     if (usedOffDaysByMonth[monthKey] < monthlyOffQuota) {
                         usedOffDaysByMonth[monthKey]++;
@@ -1293,7 +1667,6 @@
                 }
             });
 
-            // Required work hours = (total days in period - paid off days) * dailyHours
             const requiredWorkDays = Math.max(0, datesList.length - paidOffDays);
             const requiredWorkHours = requiredWorkDays * dailyHours;
 
@@ -1636,6 +2009,7 @@
             renderLogsTable();
             renderPerformanceAnalytics();
             renderPayrollAnalytics();
+            updateEmployeePortalStatus();
         }
 
         function handleFinancialSubmit(e) {
@@ -1709,7 +2083,7 @@
                 const emp = appData.employees.find(e => e.id === log.empId);
                 const empName = emp ? emp.name : 'موظف محذوف';
                 const detail = log.type === 'attendance'
-                    ? `${log.inTime} → ${log.outTime} (${log.hoursWorked} ساعة)`
+                    ? `${log.inTime || '-'} → ${log.outTime || 'جاري العمل'} (${log.hoursWorked || 0} ساعة)`
                     : `${Number(log.amount).toLocaleString()} ج.م`;
 
                 const tr = document.createElement('tr');
@@ -1737,6 +2111,7 @@
                 renderLogsTable();
                 renderPerformanceAnalytics();
                 renderPayrollAnalytics();
+                updateEmployeePortalStatus();
                 showToast('تم حذف السجل بنجاح');
             });
         }
@@ -1765,7 +2140,6 @@
                 const dailyRate = emp.salary / 30;
                 const monthlyOffQuota = Number(emp.offDays || 0);
 
-                // Reset off-days counter for each calendar month (YYYY-MM)
                 const usedOffDaysByMonth = {};
 
                 datesList.forEach(dStr => {
@@ -1786,11 +2160,13 @@
                     let isPaidOffDay = false;
 
                     if (isPresent) {
-                        const diff = attLog.hoursWorked - emp.dailyHours;
-                        if (diff > 0) {
-                            bonusSum += Math.round(diff * hourlyRate);
-                        } else if (diff < 0) {
-                            dedSum += Math.round(Math.abs(diff) * hourlyRate);
+                        if (attLog.outTime) {
+                            const diff = attLog.hoursWorked - emp.dailyHours;
+                            if (diff > 0) {
+                                bonusSum += Math.round(diff * hourlyRate);
+                            } else if (diff < 0) {
+                                dedSum += Math.round(Math.abs(diff) * hourlyRate);
+                            }
                         }
                     } else {
                         if (usedOffDaysByMonth[monthKey] < monthlyOffQuota) {
@@ -1809,8 +2185,8 @@
                             ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-500/10 text-blue-500">إجازة</span>`
                             : `<span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/10 text-rose-500">غياب بالخصم</span>`);
 
-                    const attTimes = isPresent ? `${attLog.inTime} - ${attLog.outTime}` : '-';
-                    const hours = isPresent ? `${attLog.hoursWorked} س` : '-';
+                    const attTimes = isPresent ? `${attLog.inTime || '-'} - ${attLog.outTime || 'جاري العمل'}` : '-';
+                    const hours = isPresent ? (attLog.outTime ? `${attLog.hoursWorked} س` : 'جاري') : '-';
                     
                     const logNotes = dayLogs.map(l => l.notes).filter(Boolean).join(' | ');
                     const finalNotes = [logNotes, ...extraNotes].filter(Boolean).join(' - ') || '-';
@@ -1859,7 +2235,6 @@
             const datesList = getDatesList(dateFrom, dateTo);
             const targetEmps = (empId === 'ALL') ? appData.employees : appData.employees.filter(e => e.id === empId);
 
-            // Compute financial & hours summary accurately for selected employee(s)
             let aggRequiredHours = 0;
             let aggActualHours = 0;
             let aggBaseSalary = 0;
@@ -1961,7 +2336,6 @@
                     </div>
                 </div>
 
-                <!-- Row 1: Attendance & Work Hours Summary -->
                 <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px;">
                     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px;">
                         <div style="font-size: 10px; color: #64748b; font-weight: 600;">الحضور / الإجازات / الغياب</div>
@@ -1981,7 +2355,6 @@
                     </div>
                 </div>
 
-                <!-- Row 2: Financial & Net Payable Summary -->
                 <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px;">
                     <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 7px 10px;">
                         <div style="font-size: 10px; color: #065f46; font-weight: 700;">إجمالي البونص والحوافز (+)</div>
@@ -2083,11 +2456,12 @@
                 const adv = dayLogs.filter(l => l.type === 'advance').reduce((s,l) => s + l.amount, 0);
 
                 if (attLog) {
+                    const hrsDisplay = attLog.outTime ? `${attLog.hoursWorked} ساعة` : 'جاري العمل';
                     detailRowsHtml += `
                         <tr style="border-bottom:1px dashed #ccc;">
                             <td style="padding:2px 0;">${dStr}</td>
                             <td style="padding:2px 0; text-align:center;">حضور</td>
-                            <td style="padding:2px 0; text-align:left;">${attLog.hoursWorked} ساعة</td>
+                            <td style="padding:2px 0; text-align:left;">${hrsDisplay}</td>
                         </tr>
                     `;
                 } else {
@@ -2274,7 +2648,11 @@
                     try {
                         const imported = JSON.parse(e.target.result);
                         if (imported.employees && imported.logs) {
-                            appData = imported;
+                            appData = {
+                                employees: imported.employees,
+                                logs: imported.logs,
+                                dashboardPin: imported.dashboardPin || getDashboardPin()
+                            };
                             saveData();
                             refreshAllViews();
                             showToast('تم استرداد البيانات ومزامنتها سحابياً بنجاح!');
@@ -2290,7 +2668,11 @@
                 try {
                     const imported = JSON.parse(codeInput);
                     if (imported.employees && imported.logs) {
-                        appData = imported;
+                        appData = {
+                            employees: imported.employees,
+                            logs: imported.logs,
+                            dashboardPin: imported.dashboardPin || getDashboardPin()
+                        };
                         saveData();
                         refreshAllViews();
                         document.getElementById('importCodeInput').value = '';
@@ -2309,7 +2691,7 @@
         function confirmResetAllData() {
             showConfirmModal('تنبيه هام جداً: هل أنت متأكد تماماً من مسح كافة البيانات؟ سيتم تصفير الموظفين والسجلات محلياً وعلى السحابة نهائياً!', () => {
                 localStorage.removeItem(STORAGE_KEY);
-                appData = { employees: [], logs: [] };
+                appData = { employees: [], logs: [], dashboardPin: getDashboardPin() };
                 saveData();
                 refreshAllViews();
                 showToast('تم مسح جميع البيانات بنجاح للبدء من جديد.');
