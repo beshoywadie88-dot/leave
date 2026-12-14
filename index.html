@@ -70,6 +70,12 @@
             object-position: center top;
         }
 
+        /* Brand Logo Framing */
+        .brand-logo-img {
+            object-fit: cover;
+            object-position: center;
+        }
+
         /* 80mm Thermal Receipt Styling */
         .receipt-80mm {
             width: 80mm;
@@ -228,7 +234,7 @@
     <header class="bg-white dark:bg-glitch-darkCard border-b border-gray-200 dark:border-glitch-darkBorder sticky top-0 z-30 shadow-md no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-20">
             <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-glitch-purple/30">
+                <div id="headerBrandLogoWrap" class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-glitch-purple/30 overflow-hidden shrink-0">
                     <i class="fa-solid fa-gamepad animate-pulse"></i>
                 </div>
                 <div>
@@ -290,7 +296,7 @@
         <section id="employeePortalView" class="max-w-3xl mx-auto py-4 space-y-6">
             <!-- Step 1: Welcome Hero ("جليتش بيتك التاني") -->
             <div id="portalWelcomeStep" class="max-w-xl mx-auto bg-white dark:bg-glitch-darkCard p-7 sm:p-9 rounded-3xl border border-gray-200 dark:border-glitch-darkBorder shadow-2xl text-center space-y-6">
-                <div class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-4xl shadow-lg shadow-glitch-purple/30">
+                <div id="portalBrandIconWrap" class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-4xl shadow-lg shadow-glitch-purple/30 overflow-hidden">
                     <i class="fa-solid fa-house-user"></i>
                 </div>
 
@@ -302,7 +308,7 @@
                         جليتش بيتك التاني
                     </h2>
                     <p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-semibold">
-                        اضغط بالأسفل ثم اختر صورتك لتسجيل حضورك أو انصرافك 
+                        اضغط بالأسفل ثم اختر صورتك لتسجيل حضورك أو انصرافك بدون أي لخبطة
                     </p>
                 </div>
 
@@ -810,19 +816,51 @@
                     </div>
                 </div>
 
-                <!-- Dashboard PIN Settings Card -->
-                <div class="mt-6 p-5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-glitch-darkBorder space-y-3">
-                    <h3 class="font-bold text-sm flex items-center gap-2 text-glitch-purple dark:text-glitch-neon">
-                        <i class="fa-solid fa-key"></i> الرقم السري للدخول إلى الداشبورد
-                    </h3>
-                    <p class="text-xs text-gray-500">تغيير الرقم السري المطلوب عند الضغط على الزر المخفي للدخول إلى لوحة التحكم.</p>
-                    <form onsubmit="handleUpdateDashboardPin(event)" class="flex flex-wrap items-center gap-2">
-                        <input type="text" id="newDashboardPinInput" inputmode="numeric" minlength="4" maxlength="12" required placeholder="أدخل الرقم السري الجديد (الافتراضي: 1234)"
-                            class="px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 text-xs font-bold focus:ring-2 focus:ring-glitch-purple focus:outline-none">
-                        <button type="submit" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700">
-                            <i class="fa-solid fa-floppy-disk pl-1"></i> حفظ الرقم السري
-                        </button>
-                    </form>
+                <!-- Brand Logo & Dashboard PIN Settings Grid -->
+                <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Brand Logo Link Settings Card -->
+                    <div class="p-5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-glitch-darkBorder space-y-3">
+                        <h3 class="font-bold text-sm flex items-center gap-2 text-glitch-purple dark:text-glitch-neon">
+                            <i class="fa-solid fa-image"></i> صورة البراند (تظهر في البوابة والداشبورد)
+                        </h3>
+                        <p class="text-xs text-gray-500">اربط صورة البراند بلينك لتظهر في أيقونة بوابة الموظفين الذكية، الهيدر، التقارير، وبون الكاشير.</p>
+
+                        <div class="flex items-center gap-3 p-2.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-glitch-darkBorder">
+                            <div id="brandPreviewBox" class="w-12 h-12 rounded-xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-xl overflow-hidden shrink-0">
+                                <i class="fa-solid fa-house-user"></i>
+                            </div>
+                            <div class="text-xs">
+                                <div class="font-bold text-gray-800 dark:text-gray-200">معاينة صورة البراند الحالية</div>
+                                <div id="brandCurrentUrlLabel" class="text-[11px] text-gray-400 break-all">الافتراضي (أيقونة النظام)</div>
+                            </div>
+                        </div>
+
+                        <form onsubmit="handleUpdateBrandLogo(event)" class="flex flex-wrap items-center gap-2">
+                            <input type="url" id="brandLogoUrlInput" placeholder="https://example.com/brand-logo.png"
+                                class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 text-xs font-semibold focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700">
+                                <i class="fa-solid fa-floppy-disk pl-1"></i> حفظ الصورة
+                            </button>
+                            <button type="button" onclick="clearBrandLogo()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder text-xs font-bold hover:bg-gray-100 dark:hover:bg-gray-700">
+                                إزالة
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Dashboard PIN Settings Card -->
+                    <div class="p-5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-glitch-darkBorder space-y-3">
+                        <h3 class="font-bold text-sm flex items-center gap-2 text-glitch-purple dark:text-glitch-neon">
+                            <i class="fa-solid fa-key"></i> الرقم السري للدخول إلى الداشبورد
+                        </h3>
+                        <p class="text-xs text-gray-500">تغيير الرقم السري المطلوب عند الضغط على الزر المخفي للدخول إلى لوحة التحكم.</p>
+                        <form onsubmit="handleUpdateDashboardPin(event)" class="flex flex-wrap items-center gap-2">
+                            <input type="text" id="newDashboardPinInput" inputmode="numeric" minlength="4" maxlength="12" required placeholder="أدخل الرقم السري الجديد (الافتراضي: 1234)"
+                                class="px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 text-xs font-bold focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700">
+                                <i class="fa-solid fa-floppy-disk pl-1"></i> حفظ الرقم السري
+                            </button>
+                        </form>
+                    </div>
                 </div>
 
                 <!-- Danger Zone: Reset All Data -->
@@ -974,7 +1012,7 @@
             showToast('تم تحديث الرقم السري للداشبورد بنجاح');
         }
 
-        /* ================= PHOTO & AVATAR HELPERS ================= */
+        /* ================= BRAND LOGO & PHOTO HELPERS ================= */
         function sanitizePhotoUrl(url) {
             if (!url || typeof url !== 'string') return '';
             const trimmed = url.trim();
@@ -982,6 +1020,78 @@
                 return trimmed;
             }
             return '';
+        }
+
+        function getBrandLogoUrl() {
+            return sanitizePhotoUrl(appData && appData.brandLogoUrl ? appData.brandLogoUrl : '');
+        }
+
+        function renderBrandMediaHtml(fallbackIconHtml, imgClass = 'w-full h-full brand-logo-img') {
+            const logoUrl = getBrandLogoUrl();
+            if (logoUrl) {
+                return `
+                    <img src="${logoUrl}" alt="جليتش بلايستيشن وكافيه" loading="lazy"
+                        class="${imgClass}"
+                        onerror="this.classList.add('hidden'); if (this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');">
+                    <span class="hidden w-full h-full flex items-center justify-center">${fallbackIconHtml}</span>
+                `;
+            }
+            return fallbackIconHtml;
+        }
+
+        function applyBrandLogoEverywhere() {
+            const logoUrl = getBrandLogoUrl();
+
+            const portalWrap = document.getElementById('portalBrandIconWrap');
+            if (portalWrap) {
+                portalWrap.innerHTML = renderBrandMediaHtml('<i class="fa-solid fa-house-user"></i>', 'w-full h-full brand-logo-img');
+            }
+
+            const headerWrap = document.getElementById('headerBrandLogoWrap');
+            if (headerWrap) {
+                headerWrap.innerHTML = renderBrandMediaHtml('<i class="fa-solid fa-gamepad animate-pulse"></i>', 'w-full h-full brand-logo-img');
+            }
+
+            const previewBox = document.getElementById('brandPreviewBox');
+            if (previewBox) {
+                previewBox.innerHTML = renderBrandMediaHtml('<i class="fa-solid fa-house-user"></i>', 'w-full h-full brand-logo-img');
+            }
+
+            const urlLabel = document.getElementById('brandCurrentUrlLabel');
+            if (urlLabel) {
+                urlLabel.innerText = logoUrl ? logoUrl : 'الافتراضي (أيقونة النظام)';
+            }
+
+            const inputEl = document.getElementById('brandLogoUrlInput');
+            if (inputEl && document.activeElement !== inputEl) {
+                inputEl.value = logoUrl;
+            }
+        }
+
+        function handleUpdateBrandLogo(e) {
+            e.preventDefault();
+            const input = document.getElementById('brandLogoUrlInput');
+            const raw = (input.value || '').trim();
+            const validUrl = sanitizePhotoUrl(raw);
+
+            if (raw && !validUrl) {
+                showToast('يرجى إدخال رابط صورة صحيح يبدأ بـ http أو https', 'error');
+                return;
+            }
+
+            appData.brandLogoUrl = validUrl;
+            saveData();
+            refreshAllViews();
+            showToast('تم حفظ صورة البراند وتعميمها في البوابة والداشبورد');
+        }
+
+        function clearBrandLogo() {
+            appData.brandLogoUrl = '';
+            const input = document.getElementById('brandLogoUrlInput');
+            if (input) input.value = '';
+            saveData();
+            refreshAllViews();
+            showToast('تمت إزالة صورة البراند والعودة للأيقونة الافتراضية');
         }
 
         function getEmployeeInitials(name) {
@@ -1398,10 +1508,12 @@
                 { id: 'emp_2', name: 'مينا سمير', dailyHours: 8, offDays: 4, salary: 5500, photoUrl: '' }
             ],
             logs: getInitialDemoLogs(),
-            dashboardPin: DEFAULT_DASHBOARD_PIN
+            dashboardPin: DEFAULT_DASHBOARD_PIN,
+            brandLogoUrl: ''
         };
 
         function refreshAllViews() {
+            applyBrandLogoEverywhere();
             renderEmployeesTable();
             populateEmpDropdowns();
             if (portalStep === 'grid') {
@@ -1482,7 +1594,8 @@
                             ? remoteVal.employees.map(e => ({ ...e, photoUrl: e.photoUrl || '' }))
                             : [],
                         logs: Array.isArray(remoteVal.logs) ? remoteVal.logs : [],
-                        dashboardPin: remoteVal.dashboardPin || appData.dashboardPin || DEFAULT_DASHBOARD_PIN
+                        dashboardPin: remoteVal.dashboardPin || appData.dashboardPin || DEFAULT_DASHBOARD_PIN,
+                        brandLogoUrl: sanitizePhotoUrl(remoteVal.brandLogoUrl || '')
                     };
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
                     refreshAllViews();
@@ -1504,6 +1617,7 @@
                 employees: appData.employees || [],
                 logs: appData.logs || [],
                 dashboardPin: getDashboardPin(),
+                brandLogoUrl: getBrandLogoUrl(),
                 updatedAt: Date.now()
             }).then(() => {
                 updateSyncBadge('online', 'متصل ومتزامن');
@@ -1556,7 +1670,8 @@
                             ? parsed.employees.map(e => ({ ...e, photoUrl: e.photoUrl || '' }))
                             : [],
                         logs: Array.isArray(parsed.logs) ? parsed.logs : [],
-                        dashboardPin: parsed.dashboardPin || DEFAULT_DASHBOARD_PIN
+                        dashboardPin: parsed.dashboardPin || DEFAULT_DASHBOARD_PIN,
+                        brandLogoUrl: sanitizePhotoUrl(parsed.brandLogoUrl || '')
                     };
                 } catch(e) {
                     console.error("Error loading localStorage", e);
@@ -2487,6 +2602,7 @@
             const targetEmps = (empId === 'ALL') ? appData.employees : appData.employees.filter(e => e.id === empId);
             const singleEmp = targetEmps.length === 1 ? targetEmps[0] : null;
             const singleEmpPhoto = singleEmp ? sanitizePhotoUrl(singleEmp.photoUrl) : '';
+            const brandLogoUrl = getBrandLogoUrl();
 
             let aggRequiredHours = 0;
             let aggActualHours = 0;
@@ -2576,15 +2692,22 @@
                 text-align: right;
             `;
 
+            const pdfBrandAvatar = brandLogoUrl
+                ? `<img src="${brandLogoUrl}" alt="جليتش بلايستيشن وكافيه" style="width: 46px; height: 46px; border-radius: 12px; object-fit: cover; border: 2px solid #7c3aed; display: inline-block; vertical-align: middle; margin-left: 10px;">`
+                : '';
+
             const pdfHeaderEmpAvatar = singleEmpPhoto
                 ? `<img src="${singleEmpPhoto}" alt="${empName}" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; object-position: center top; border: 2px solid #7c3aed; display: inline-block; vertical-align: middle; margin-left: 8px;">`
                 : '';
 
             pdfContainer.innerHTML = `
                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #7c3aed; padding-bottom: 10px; margin-bottom: 12px;">
-                    <div>
-                        <h1 style="margin: 0; font-size: 19px; font-weight: 900; color: #7c3aed;">جليتش بلايستيشن وكافيه</h1>
-                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b; font-weight: 600;">التقرير الشامل للحضور والانصراف والحركات المالية</p>
+                    <div style="display: flex; align-items: center;">
+                        ${pdfBrandAvatar}
+                        <div>
+                            <h1 style="margin: 0; font-size: 19px; font-weight: 900; color: #7c3aed;">جليتش بلايستيشن وكافيه</h1>
+                            <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b; font-weight: 600;">التقرير الشامل للحضور والانصراف والحركات المالية</p>
+                        </div>
                     </div>
                     <div style="text-align: left; font-size: 11px; color: #334155; display: flex; align-items: center; gap: 8px;">
                         ${pdfHeaderEmpAvatar}
@@ -2702,9 +2825,9 @@
             const emp = appData.employees.find(e => e.id === empId);
             if (!emp) return;
 
-            const photoUrl = sanitizePhotoUrl(emp.photoUrl);
-            const receiptPhotoHtml = photoUrl
-                ? `<div style="margin-bottom:4px;"><img src="${photoUrl}" alt="${emp.name}" style="width:44px; height:44px; border-radius:50%; object-fit:cover; object-position:center top; border:1.5px solid #000; display:inline-block;"></div>`
+            const brandLogoUrl = getBrandLogoUrl();
+            const receiptBrandHtml = brandLogoUrl
+                ? `<div style="margin-bottom:4px;"><img src="${brandLogoUrl}" alt="جليتش بلايستيشن وكافيه" style="width:44px; height:44px; border-radius:10px; object-fit:cover; border:1.5px solid #000; display:inline-block;"></div>`
                 : '';
 
             const datesList = getDatesList(dateFrom, dateTo);
@@ -2772,7 +2895,7 @@
 
             printContainer.innerHTML = `
                 <div style="text-align: center; border-bottom: 2px dashed #000; padding-bottom: 8px; margin-bottom: 8px; font-weight: 900;">
-                    ${receiptPhotoHtml}
+                    ${receiptBrandHtml}
                     <div style="font-size: 15px; font-weight: 900;">جليتش بلايستيشن وكافيه</div>
                     <div style="font-size: 10px; font-weight: 900;">GLITCH PLAYSTATION & CAFE</div>
                     <div style="font-size: 9px; margin-top:2px; font-weight: 900;">إيصال تسوية راتب وحسابات موظف</div>
@@ -2917,7 +3040,8 @@
                             appData = {
                                 employees: imported.employees.map(emp => ({ ...emp, photoUrl: emp.photoUrl || '' })),
                                 logs: imported.logs,
-                                dashboardPin: imported.dashboardPin || getDashboardPin()
+                                dashboardPin: imported.dashboardPin || getDashboardPin(),
+                                brandLogoUrl: sanitizePhotoUrl(imported.brandLogoUrl || '')
                             };
                             saveData();
                             refreshAllViews();
@@ -2937,7 +3061,8 @@
                         appData = {
                             employees: imported.employees.map(emp => ({ ...emp, photoUrl: emp.photoUrl || '' })),
                             logs: imported.logs,
-                            dashboardPin: imported.dashboardPin || getDashboardPin()
+                            dashboardPin: imported.dashboardPin || getDashboardPin(),
+                            brandLogoUrl: sanitizePhotoUrl(imported.brandLogoUrl || '')
                         };
                         saveData();
                         refreshAllViews();
@@ -2957,7 +3082,7 @@
         function confirmResetAllData() {
             showConfirmModal('تنبيه هام جداً: هل أنت متأكد تماماً من مسح كافة البيانات؟ سيتم تصفير الموظفين والسجلات محلياً وعلى السحابة نهائياً!', () => {
                 localStorage.removeItem(STORAGE_KEY);
-                appData = { employees: [], logs: [], dashboardPin: getDashboardPin() };
+                appData = { employees: [], logs: [], dashboardPin: getDashboardPin(), brandLogoUrl: getBrandLogoUrl() };
                 selectedPortalEmpId = '';
                 if (portalStep === 'action') setPortalStep('grid');
                 saveData();
