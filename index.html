@@ -396,7 +396,7 @@
                     <h2 class="text-lg font-bold">إضافة موظف جديد / تعديل البيانات</h2>
                 </div>
 
-                <form id="employeeForm" onsubmit="handleEmployeeSubmit(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                <form id="employeeForm" onsubmit="handleEmployeeSubmit(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
                     <input type="hidden" id="empEditId" value="">
 
                     <div>
@@ -424,7 +424,12 @@
                         <input type="url" id="empPhotoUrl" placeholder="https://example.com/photo.jpg" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
                     </div>
 
-                    <div class="md:col-span-2 lg:col-span-5 flex justify-end gap-2 mt-2">
+                    <div>
+                        <label class="block text-xs font-semibold mb-1 text-gray-600 dark:text-gray-400">تاريخ ترك العمل (اختياري)</label>
+                        <input type="date" id="empLeftDate" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                    </div>
+
+                    <div class="md:col-span-2 lg:col-span-6 flex justify-end gap-2 mt-2">
                         <button type="button" onclick="resetEmployeeForm()" class="px-4 py-2 rounded-xl text-sm font-semibold border border-gray-300 dark:border-glitch-darkBorder hover:bg-gray-100 dark:hover:bg-gray-700">إلغاء</button>
                         <button type="submit" id="empSubmitBtn" class="px-6 py-2 rounded-xl text-sm font-bold bg-gradient-to-r from-glitch-purple to-glitch-pink text-white hover:opacity-90 shadow-md">حفظ الموظف</button>
                     </div>
@@ -445,6 +450,7 @@
                                 <th class="p-3">ساعات العمل الأساسية</th>
                                 <th class="p-3">الإجازات المقررة</th>
                                 <th class="p-3">الراتب الأساسي</th>
+                                <th class="p-3">تاريخ ترك العمل</th>
                                 <th class="p-3 text-center">إجراءات</th>
                             </tr>
                         </thead>
@@ -1012,6 +1018,31 @@
             showToast('تم تحديث الرقم السري للداشبورد بنجاح');
         }
 
+        /* ================= EXIT DATE (LEFT DATE) HELPERS ================= */
+        function sanitizeDateStr(val) {
+            if (!val || typeof val !== 'string') return '';
+            const trimmed = val.trim();
+            return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : '';
+        }
+
+        function isEmployeeActiveOnDate(emp, dateStr) {
+            if (!emp) return false;
+            const leftDate = sanitizeDateStr(emp.leftDate);
+            if (!leftDate) return true;
+            if (!dateStr) return true;
+            return String(dateStr) <= leftDate;
+        }
+
+        function getPreviousDateStr(dateStr) {
+            const d = new Date(dateStr + 'T00:00:00');
+            if (isNaN(d)) return '';
+            d.setDate(d.getDate() - 1);
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
         /* ================= BRAND LOGO & PHOTO HELPERS ================= */
         function sanitizePhotoUrl(url) {
             if (!url || typeof url !== 'string') return '';
@@ -1217,25 +1248,42 @@
             setPortalStep('action');
         }
 
+        function findOpenShiftIndex(empId, todayStr) {
+            let idx = appData.logs.findIndex(
+                l => l.empId === empId && l.date === todayStr && l.type === 'attendance' && l.inTime && !l.outTime
+            );
+            if (idx !== -1) return idx;
+
+            const prevStr = getPreviousDateStr(todayStr);
+            if (prevStr) {
+                idx = appData.logs.findIndex(
+                    l => l.empId === empId && l.date === prevStr && l.type === 'attendance' && l.inTime && !l.outTime
+                );
+            }
+            return idx;
+        }
+
         function renderPortalEmployeesGrid() {
             const grid = document.getElementById('portalEmployeesGrid');
             if (!grid) return;
 
-            if (!appData.employees || appData.employees.length === 0) {
+            const todayStr = getTodayDateStr();
+            const activeEmployees = (appData.employees || []).filter(emp => isEmployeeActiveOnDate(emp, todayStr));
+
+            if (activeEmployees.length === 0) {
                 grid.innerHTML = `
                     <div class="col-span-full text-center py-8 text-gray-400 text-sm font-bold">
-                        لا يوجد موظفون مسجلون حالياً
+                        لا يوجد موظفون نشطون اليوم (${todayStr})
                     </div>
                 `;
                 return;
             }
 
-            const todayStr = getTodayDateStr();
-
-            grid.innerHTML = appData.employees.map(emp => {
-                const todayLog = appData.logs.find(
-                    l => l.empId === emp.id && l.date === todayStr && l.type === 'attendance'
-                );
+            grid.innerHTML = activeEmployees.map(emp => {
+                const openIdx = findOpenShiftIndex(emp.id, todayStr);
+                const todayLog = openIdx !== -1
+                    ? appData.logs[openIdx]
+                    : appData.logs.find(l => l.empId === emp.id && l.date === todayStr && l.type === 'attendance');
 
                 let statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-200/80 dark:bg-gray-700 text-gray-600 dark:text-gray-300">لم يسجل</span>`;
                 let ringClass = 'ring-2 ring-glitch-purple/40';
@@ -1268,10 +1316,12 @@
             if (!avatarWrap || !nameEl || !card || !inBtn || !outBtn) return;
 
             const emp = appData.employees.find(e => e.id === selectedPortalEmpId);
-            if (!emp) {
+            const todayStr = getTodayDateStr();
+
+            if (!emp || !isEmployeeActiveOnDate(emp, todayStr)) {
                 avatarWrap.innerHTML = '';
-                nameEl.innerText = '';
-                card.innerHTML = `<div class="text-center text-gray-400">يرجى اختيار موظف</div>`;
+                nameEl.innerText = emp ? emp.name : '';
+                card.innerHTML = `<div class="text-center text-rose-500">هذا الموظف غير نشط بعد تاريخ ترك العمل</div>`;
                 inBtn.disabled = true;
                 outBtn.disabled = true;
                 return;
@@ -1280,10 +1330,10 @@
             avatarWrap.innerHTML = renderEmployeeAvatarHtml(emp, 'w-full h-full', 'text-2xl', 'ring-0');
             nameEl.innerText = emp.name;
 
-            const todayStr = getTodayDateStr();
-            const todayLog = appData.logs.find(
-                l => l.empId === emp.id && l.date === todayStr && l.type === 'attendance'
-            );
+            const openIdx = findOpenShiftIndex(emp.id, todayStr);
+            const todayLog = openIdx !== -1
+                ? appData.logs[openIdx]
+                : appData.logs.find(l => l.empId === emp.id && l.date === todayStr && l.type === 'attendance');
 
             if (!todayLog) {
                 inBtn.disabled = false;
@@ -1299,7 +1349,7 @@
                 outBtn.disabled = false;
                 card.innerHTML = `
                     <div class="flex items-center justify-between">
-                        <span class="text-gray-500 dark:text-gray-400">حالة اليوم (${todayStr}):</span>
+                        <span class="text-gray-500 dark:text-gray-400">حالة الوردية (${todayLog.date}):</span>
                         <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-500">مسجل حضور - في انتظار الانصراف</span>
                     </div>
                     <div class="text-gray-700 dark:text-gray-200 pt-1">وقت الحضور: <span class="text-emerald-500 font-black" dir="ltr">${todayLog.inTime}</span></div>
@@ -1309,7 +1359,7 @@
                 outBtn.disabled = true;
                 card.innerHTML = `
                     <div class="flex items-center justify-between">
-                        <span class="text-gray-500 dark:text-gray-400">حالة اليوم (${todayStr}):</span>
+                        <span class="text-gray-500 dark:text-gray-400">حالة اليوم (${todayLog.date}):</span>
                         <span class="px-2.5 py-1 rounded-lg bg-glitch-neon/15 text-glitch-neon">مكتمل (حضور وانصراف)</span>
                     </div>
                     <div class="flex flex-wrap justify-between gap-2 pt-1 text-gray-700 dark:text-gray-200">
@@ -1326,8 +1376,13 @@
             if (!emp) return;
 
             const todayStr = getTodayDateStr();
-            const nowTime = getCurrentTimeHHMM();
+            if (!isEmployeeActiveOnDate(emp, todayStr)) {
+                showToast('لا يمكن تسجيل حضور لموظف بعد تاريخ ترك العمل', 'error');
+                updateEmployeePortalStatus();
+                return;
+            }
 
+            const nowTime = getCurrentTimeHHMM();
             const existingIdx = appData.logs.findIndex(
                 l => l.empId === emp.id && l.date === todayStr && l.type === 'attendance'
             );
@@ -1346,7 +1401,8 @@
                 inTime: nowTime,
                 outTime: '',
                 hoursWorked: 0,
-                notes: 'تسجيل حضور من واجهة الموظف'
+                notes: 'تسجيل حضور من واجهة الموظف',
+                updatedAt: Date.now()
             });
 
             saveData();
@@ -1360,10 +1416,7 @@
 
             const todayStr = getTodayDateStr();
             const nowTime = getCurrentTimeHHMM();
-
-            const existingIdx = appData.logs.findIndex(
-                l => l.empId === emp.id && l.date === todayStr && l.type === 'attendance'
-            );
+            const existingIdx = findOpenShiftIndex(emp.id, todayStr);
 
             if (existingIdx === -1) {
                 showToast('يجب تسجيل الحضور أولاً قبل تسجيل الانصراف', 'error');
@@ -1378,7 +1431,8 @@
                 ...logItem,
                 outTime: nowTime,
                 hoursWorked,
-                notes: 'حضور وانصراف (واجهة الموظف)'
+                notes: 'حضور وانصراف (واجهة الموظف)',
+                updatedAt: Date.now()
             };
 
             saveData();
@@ -1494,23 +1548,63 @@
             const d3 = `${yyyy}-${mm}-03`;
 
             return [
-                { id: 'log_demo_1', empId: 'emp_1', date: d1, type: 'attendance', inTime: '14:00', outTime: '23:30', hoursWorked: 9.5, notes: 'حضور وانصراف' },
-                { id: 'log_demo_2', empId: 'emp_1', date: d2, type: 'advance', amount: 300, notes: 'سلفة منتصف الأسبوع' },
-                { id: 'log_demo_3', empId: 'emp_1', date: d3, type: 'bonus', amount: 150, notes: 'مكافأة التزام ونشاط' },
-                { id: 'log_demo_4', empId: 'emp_2', date: d1, type: 'attendance', inTime: '15:00', outTime: '23:00', hoursWorked: 8, notes: 'حضور وانصراف' },
-                { id: 'log_demo_5', empId: 'emp_2', date: d2, type: 'deduction', amount: 100, notes: 'خصم تأخير' }
+                { id: 'log_demo_1', empId: 'emp_1', date: d1, type: 'attendance', inTime: '14:00', outTime: '23:30', hoursWorked: 9.5, notes: 'حضور وانصراف', updatedAt: 1 },
+                { id: 'log_demo_2', empId: 'emp_1', date: d2, type: 'advance', amount: 300, notes: 'سلفة منتصف الأسبوع', updatedAt: 1 },
+                { id: 'log_demo_3', empId: 'emp_1', date: d3, type: 'bonus', amount: 150, notes: 'مكافأة التزام ونشاط', updatedAt: 1 },
+                { id: 'log_demo_4', empId: 'emp_2', date: d1, type: 'attendance', inTime: '15:00', outTime: '23:00', hoursWorked: 8, notes: 'حضور وانصراف', updatedAt: 1 },
+                { id: 'log_demo_5', empId: 'emp_2', date: d2, type: 'deduction', amount: 100, notes: 'خصم تأخير', updatedAt: 1 }
             ];
         }
 
         let appData = {
             employees: [
-                { id: 'emp_1', name: 'أحمد علي', dailyHours: 9, offDays: 4, salary: 6000, photoUrl: '' },
-                { id: 'emp_2', name: 'مينا سمير', dailyHours: 8, offDays: 4, salary: 5500, photoUrl: '' }
+                { id: 'emp_1', name: 'أحمد علي', dailyHours: 9, offDays: 4, salary: 6000, photoUrl: '', leftDate: '' },
+                { id: 'emp_2', name: 'مينا سمير', dailyHours: 8, offDays: 4, salary: 5500, photoUrl: '', leftDate: '' }
             ],
             logs: getInitialDemoLogs(),
             dashboardPin: DEFAULT_DASHBOARD_PIN,
             brandLogoUrl: ''
         };
+
+        function normalizeEmployee(e) {
+            return {
+                ...e,
+                photoUrl: e.photoUrl || '',
+                leftDate: sanitizeDateStr(e.leftDate || ''),
+                updatedAt: Number(e.updatedAt || 0)
+            };
+        }
+
+        function mergeLogsWithRemote(localLogs = [], remoteLogs = []) {
+            const map = new Map();
+
+            const putLog = (log) => {
+                if (!log || !log.id) return;
+                const prev = map.get(log.id);
+                if (!prev) {
+                    map.set(log.id, { ...log, updatedAt: Number(log.updatedAt || 0) });
+                    return;
+                }
+                const prevTs = Number(prev.updatedAt || 0);
+                const nextTs = Number(log.updatedAt || 0);
+                const newer = nextTs >= prevTs ? log : prev;
+                const older = nextTs >= prevTs ? prev : log;
+
+                map.set(log.id, {
+                    ...older,
+                    ...newer,
+                    inTime: newer.inTime || older.inTime || '',
+                    outTime: newer.outTime || older.outTime || '',
+                    hoursWorked: (newer.outTime ? newer.hoursWorked : (older.outTime ? older.hoursWorked : newer.hoursWorked)),
+                    updatedAt: Math.max(prevTs, nextTs)
+                });
+            };
+
+            (Array.isArray(localLogs) ? localLogs : []).forEach(putLog);
+            (Array.isArray(remoteLogs) ? remoteLogs : []).forEach(putLog);
+
+            return Array.from(map.values());
+        }
 
         function refreshAllViews() {
             applyBrandLogoEverywhere();
@@ -1589,11 +1683,14 @@
                 const remoteVal = snapshot.val();
                 if (remoteVal) {
                     isApplyingRemoteUpdate = true;
+                    const remoteEmps = Array.isArray(remoteVal.employees)
+                        ? remoteVal.employees.map(normalizeEmployee)
+                        : [];
+                    const mergedLogs = mergeLogsWithRemote(appData.logs, remoteVal.logs);
+
                     appData = {
-                        employees: Array.isArray(remoteVal.employees)
-                            ? remoteVal.employees.map(e => ({ ...e, photoUrl: e.photoUrl || '' }))
-                            : [],
-                        logs: Array.isArray(remoteVal.logs) ? remoteVal.logs : [],
+                        employees: remoteEmps,
+                        logs: mergedLogs,
                         dashboardPin: remoteVal.dashboardPin || appData.dashboardPin || DEFAULT_DASHBOARD_PIN,
                         brandLogoUrl: sanitizePhotoUrl(remoteVal.brandLogoUrl || '')
                     };
@@ -1614,7 +1711,7 @@
             if (!fbAuth.currentUser || isApplyingRemoteUpdate) return;
             updateSyncBadge('syncing', 'جاري الحفظ...');
             fbDb.ref(CLOUD_DATA_PATH).set({
-                employees: appData.employees || [],
+                employees: (appData.employees || []).map(normalizeEmployee),
                 logs: appData.logs || [],
                 dashboardPin: getDashboardPin(),
                 brandLogoUrl: getBrandLogoUrl(),
@@ -1667,7 +1764,7 @@
                     const parsed = JSON.parse(stored);
                     appData = {
                         employees: Array.isArray(parsed.employees)
-                            ? parsed.employees.map(e => ({ ...e, photoUrl: e.photoUrl || '' }))
+                            ? parsed.employees.map(normalizeEmployee)
                             : [],
                         logs: Array.isArray(parsed.logs) ? parsed.logs : [],
                         dashboardPin: parsed.dashboardPin || DEFAULT_DASHBOARD_PIN,
@@ -1770,11 +1867,12 @@
             const offDays = parseInt(document.getElementById('empOffDays').value);
             const salary = parseFloat(document.getElementById('empSalary').value);
             const photoUrl = sanitizePhotoUrl(document.getElementById('empPhotoUrl').value);
+            const leftDate = sanitizeDateStr(document.getElementById('empLeftDate').value);
 
             if (id) {
                 const index = appData.employees.findIndex(emp => emp.id === id);
                 if (index !== -1) {
-                    appData.employees[index] = { id, name, dailyHours, offDays, salary, photoUrl };
+                    appData.employees[index] = { id, name, dailyHours, offDays, salary, photoUrl, leftDate, updatedAt: Date.now() };
                 }
                 showToast('تم تحديث بيانات الموظف بنجاح');
             } else {
@@ -1784,7 +1882,9 @@
                     dailyHours,
                     offDays,
                     salary,
-                    photoUrl
+                    photoUrl,
+                    leftDate,
+                    updatedAt: Date.now()
                 };
                 appData.employees.push(newEmp);
                 showToast('تم إضافة الموظف الجديد بنجاح');
@@ -1792,11 +1892,7 @@
 
             saveData();
             resetEmployeeForm();
-            renderEmployeesTable();
-            renderPerformanceAnalytics();
-            renderPayrollAnalytics();
-            if (portalStep === 'grid') renderPortalEmployeesGrid();
-            if (portalStep === 'action') updateEmployeePortalStatus();
+            refreshAllViews();
         }
 
         function resetEmployeeForm() {
@@ -1806,6 +1902,7 @@
             document.getElementById('empOffDays').value = 4;
             document.getElementById('empSalary').value = '';
             document.getElementById('empPhotoUrl').value = '';
+            document.getElementById('empLeftDate').value = '';
             document.getElementById('empSubmitBtn').innerText = 'حفظ الموظف';
         }
 
@@ -1814,11 +1911,19 @@
             tbody.innerHTML = '';
 
             if (appData.employees.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="text-center p-4 text-gray-400">لا يوجد موظفون مسجلون حالياً</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center p-4 text-gray-400">لا يوجد موظفون مسجلون حالياً</td></tr>`;
                 return;
             }
 
+            const todayStr = getTodayDateStr();
+
             appData.employees.forEach((emp, index) => {
+                const leftDate = sanitizeDateStr(emp.leftDate);
+                const isLeft = leftDate && todayStr > leftDate;
+                const leftBadge = leftDate
+                    ? `<span class="px-2 py-0.5 rounded text-xs font-bold ${isLeft ? 'bg-rose-500/15 text-rose-500' : 'bg-amber-500/15 text-amber-500'}">${leftDate}</span>`
+                    : `<span class="text-xs text-gray-400">مستمر</span>`;
+
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-gray-50 dark:hover:bg-gray-800/40";
                 tr.innerHTML = `
@@ -1827,6 +1932,7 @@
                     <td class="p-3">${emp.dailyHours} ساعات / يوم</td>
                     <td class="p-3">${emp.offDays} أيام / شهر</td>
                     <td class="p-3 font-bold">${emp.salary.toLocaleString()} ج.م</td>
+                    <td class="p-3">${leftBadge}</td>
                     <td class="p-3 text-center space-x-2 space-x-reverse">
                         <button onclick="editEmployee('${emp.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-500 hover:bg-amber-500 hover:text-white text-xs font-semibold">
                             <i class="fa-solid fa-pen"></i> تعديل
@@ -1850,6 +1956,7 @@
             document.getElementById('empOffDays').value = emp.offDays;
             document.getElementById('empSalary').value = emp.salary;
             document.getElementById('empPhotoUrl').value = emp.photoUrl || '';
+            document.getElementById('empLeftDate').value = sanitizeDateStr(emp.leftDate || '');
             document.getElementById('empSubmitBtn').innerText = 'تحديث بيانات الموظف';
         }
 
@@ -1862,16 +1969,14 @@
                     if (portalStep === 'action') setPortalStep('grid');
                 }
                 saveData();
-                renderEmployeesTable();
-                renderPerformanceAnalytics();
-                renderPayrollAnalytics();
-                if (portalStep === 'grid') renderPortalEmployeesGrid();
+                refreshAllViews();
                 showToast('تم حذف الموظف وسجلاته');
             });
         }
 
         function populateEmpDropdowns() {
             const selects = ['perfEmpSelect', 'attEmpSelect', 'finEmpSelect', 'logFilterEmp', 'reportEmpSelect', 'receiptEmpSelect'];
+            const todayStr = getTodayDateStr();
 
             selects.forEach(sId => {
                 const select = document.getElementById(sId);
@@ -1884,7 +1989,11 @@
                     select.innerHTML = `<option value="ALL">جميع الموظفين</option>`;
                 }
 
-                appData.employees.forEach(emp => {
+                const listForSelect = (sId === 'attEmpSelect')
+                    ? appData.employees.filter(emp => isEmployeeActiveOnDate(emp, todayStr))
+                    : appData.employees;
+
+                listForSelect.forEach(emp => {
                     const opt = document.createElement('option');
                     opt.value = emp.id;
                     opt.innerText = emp.name;
@@ -1919,6 +2028,7 @@
 
             const empLogs = appData.logs.filter(l => {
                 if (l.empId !== empId) return false;
+                if (!isEmployeeActiveOnDate(emp, l.date)) return false;
                 const d = new Date(l.date + 'T00:00:00');
                 return d.getFullYear() === year && d.getMonth() === month;
             });
@@ -1978,14 +2088,15 @@
 
         /* ================= SHARED EMPLOYEE PERIOD CALCULATION (PER-MONTH OFF DAYS) ================= */
         function computeEmployeePeriodSummary(emp, datesList) {
+            const activeDates = datesList.filter(dStr => isEmployeeActiveOnDate(emp, dStr));
             const salary = Number(emp.salary || 0);
             const dailyHours = Number(emp.dailyHours || 8);
             const monthlyOffQuota = Number(emp.offDays || 0);
             const dailyRate = salary / 30;
             const hourlyRate = salary / (30 * dailyHours);
 
-            const monthsSet = new Set(datesList.map(d => d.slice(0, 7)));
-            const monthsCount = Math.max(1, monthsSet.size);
+            const monthsSet = new Set(activeDates.map(d => d.slice(0, 7)));
+            const monthsCount = monthsSet.size > 0 ? monthsSet.size : 0;
             const periodBaseSalary = salary * monthsCount;
 
             let workedDays = 0;
@@ -2000,7 +2111,7 @@
 
             const usedOffDaysByMonth = {};
 
-            datesList.forEach(dStr => {
+            activeDates.forEach(dStr => {
                 const monthKey = dStr.slice(0, 7);
                 if (usedOffDaysByMonth[monthKey] === undefined) {
                     usedOffDaysByMonth[monthKey] = 0;
@@ -2032,7 +2143,7 @@
                 }
             });
 
-            const requiredWorkDays = Math.max(0, datesList.length - paidOffDays);
+            const requiredWorkDays = Math.max(0, activeDates.length - paidOffDays);
             const requiredWorkHours = requiredWorkDays * dailyHours;
 
             const overtimeVal = overtimeHours * hourlyRate;
@@ -2043,9 +2154,12 @@
             const totalDeductions = deficitVal + absentDedVal + manualDeduction;
             const totalAdvances = manualAdvance;
             const basePlusBonus = periodBaseSalary + totalBonus;
-            const netPayable = Math.max(0, basePlusBonus - totalDeductions - totalAdvances);
+            const netPayable = activeDates.length > 0
+                ? Math.max(0, basePlusBonus - totalDeductions - totalAdvances)
+                : 0;
 
             return {
+                activeDaysCount: activeDates.length,
                 monthsCount,
                 periodBaseSalary,
                 workedDays,
@@ -2091,1012 +2205,3 @@
 
             if (!dateFrom || !dateTo || dateFrom > dateTo) {
                 container.innerHTML = `<p class="col-span-3 text-center text-rose-400 py-4">يرجى اختيار فترة زمنية صحيحة (من - إلى)</p>`;
-                banner.className = 'hidden';
-                tbody.innerHTML = `<tr><td colspan="7" class="text-center p-4 text-rose-400">فترة زمنية غير صحيحة</td></tr>`;
-                tfoot.innerHTML = '';
-                if (infoBar) infoBar.innerHTML = '';
-                return;
-            }
-
-            const datesList = getDatesList(dateFrom, dateTo);
-            const daysCount = datesList.length;
-            const monthsMultiplier = getMonthsMultiplier(dateFrom, dateTo);
-
-            if (infoBar) {
-                infoBar.innerHTML = `
-                    <span><i class="fa-solid fa-calendar-days text-glitch-purple ml-1"></i> الفترة المحددة: من <span class="text-glitch-purple dark:text-glitch-neon">${dateFrom}</span> إلى <span class="text-glitch-purple dark:text-glitch-neon">${dateTo}</span> (${daysCount} يوم / ${monthsMultiplier} ${monthsMultiplier === 1 ? 'شهر' : 'أشهر'})</span>
-                    <span><i class="fa-solid fa-store text-glitch-pink ml-1"></i> جليتش بلايستيشن وكافيه</span>
-                `;
-            }
-
-            const activeEmpIdsInRange = new Set(
-                appData.logs
-                    .filter(l => l.date >= dateFrom && l.date <= dateTo)
-                    .map(l => l.empId)
-            );
-
-            const activeEmployees = activeEmpIdsInRange.size > 0
-                ? appData.employees.filter(e => activeEmpIdsInRange.has(e.id))
-                : appData.employees;
-
-            let sumPeriodSalaries = 0;
-            let sumAllBonuses = 0;
-            let sumAllDeductions = 0;
-            let sumAllAdvances = 0;
-            let sumAllNetRemaining = 0;
-
-            let rowsHtml = '';
-
-            activeEmployees.forEach((emp, idx) => {
-                const summary = computeEmployeePeriodSummary(emp, datesList);
-
-                const rSalary = Math.round(summary.periodBaseSalary);
-                const rBonus = Math.round(summary.totalBonus);
-                const rDeduction = Math.round(summary.totalDeductions);
-                const rAdvance = Math.round(summary.totalAdvances);
-                const rNet = Math.round(summary.netPayable);
-
-                sumPeriodSalaries += rSalary;
-                sumAllBonuses += rBonus;
-                sumAllDeductions += rDeduction;
-                sumAllAdvances += rAdvance;
-                sumAllNetRemaining += rNet;
-
-                rowsHtml += `
-                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition">
-                        <td class="p-3 font-bold text-gray-400">${idx + 1}</td>
-                        <td class="p-3">${renderEmployeeBadgeHtml(emp, 'w-9 h-9')}</td>
-                        <td class="p-3 font-bold">${rSalary.toLocaleString()} ج.م</td>
-                        <td class="p-3 font-bold text-emerald-500">${rBonus > 0 ? '+' + rBonus.toLocaleString() + ' ج.م' : '0 ج.م'}</td>
-                        <td class="p-3 font-bold text-rose-500">${rDeduction > 0 ? '-' + rDeduction.toLocaleString() + ' ج.م' : '0 ج.م'}</td>
-                        <td class="p-3 font-bold text-amber-500">${rAdvance > 0 ? '-' + rAdvance.toLocaleString() + ' ج.م' : '0 ج.م'}</td>
-                        <td class="p-3 font-black text-base text-emerald-600 dark:text-emerald-400">${rNet.toLocaleString()} ج.م</td>
-                    </tr>
-                `;
-            });
-
-            tbody.innerHTML = rowsHtml;
-
-            tfoot.innerHTML = `
-                <tr>
-                    <td colspan="2" class="p-3.5 text-sm font-black text-glitch-purple dark:text-glitch-neon">
-                        <i class="fa-solid fa-sigma ml-1"></i> الإجمالي الكلي (${activeEmployees.length} موظف)
-                    </td>
-                    <td class="p-3.5 text-sm font-black">${sumPeriodSalaries.toLocaleString()} ج.م</td>
-                    <td class="p-3.5 text-sm font-black text-emerald-500">+${sumAllBonuses.toLocaleString()} ج.م</td>
-                    <td class="p-3.5 text-sm font-black text-rose-500">-${sumAllDeductions.toLocaleString()} ج.م</td>
-                    <td class="p-3.5 text-sm font-black text-amber-500">-${sumAllAdvances.toLocaleString()} ج.م</td>
-                    <td class="p-3.5 text-base font-black text-emerald-600 dark:text-emerald-400">${sumAllNetRemaining.toLocaleString()} ج.م</td>
-                </tr>
-            `;
-
-            const roundedActiveBase = sumPeriodSalaries;
-            const roundedPayable = sumAllNetRemaining;
-            const netDiff = roundedPayable - roundedActiveBase;
-            const ratePercent = roundedActiveBase > 0 ? ((netDiff / roundedActiveBase) * 100) : 0;
-
-            container.innerHTML = `
-                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-glitch-darkBorder">
-                    <span class="text-xs text-gray-500">إجمالي مرتبات الموظفين الشغالين (الأساسي للفترة)</span>
-                    <p class="text-xl font-black text-glitch-purple dark:text-glitch-neon mt-1">${roundedActiveBase.toLocaleString()} ج.م</p>
-                    <span class="text-[11px] text-gray-400 mt-1 block">عدد الموظفين الشغالين: ${activeEmployees.length} من ${appData.employees.length}</span>
-                </div>
-
-                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-glitch-darkBorder">
-                    <span class="text-xs text-gray-500">إجمالي المرتبات المستحق دفعها (الباقي)</span>
-                    <p class="text-xl font-black text-emerald-500 mt-1">${roundedPayable.toLocaleString()} ج.م</p>
-                    <span class="text-[11px] text-gray-400 mt-1 block">للفترة (${dateFrom} إلى ${dateTo} - ${daysCount} يوم)</span>
-                </div>
-
-                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-glitch-darkBorder">
-                    <span class="text-xs text-gray-500">معدل الزيادة والنقص (مقابل المرتب الأساسي)</span>
-                    <p class="text-xl font-black ${netDiff >= 0 ? 'text-emerald-500' : 'text-rose-500'} mt-1" dir="ltr">
-                        ${netDiff >= 0 ? '+' : ''}${netDiff.toLocaleString()} ج.م (${ratePercent >= 0 ? '+' : ''}${ratePercent.toFixed(1)}%)
-                    </p>
-                    <span class="text-[11px] text-gray-400 mt-1 block">إجمالي المرتبات الأساسية: ${roundedActiveBase.toLocaleString()} ج.م</span>
-                </div>
-            `;
-
-            banner.classList.remove('hidden');
-            if (netDiff >= 0) {
-                banner.className = "mt-5 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-sm font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3";
-            } else {
-                banner.className = "mt-5 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-sm font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3";
-            }
-
-            banner.innerHTML = `
-                <div class="flex items-center gap-3">
-                    <i class="fa-solid ${netDiff >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'} text-xl"></i>
-                    <div>
-                        <p class="font-bold">ملخص حركة المرتبات خلال الفترة المحددة</p>
-                        <p class="text-xs opacity-85">الزيادات (إضافي + بونص): +${sumAllBonuses.toLocaleString()} ج.م | الاستقطاعات (غياب + نقص + خصم): -${sumAllDeductions.toLocaleString()} ج.م | السلف: -${sumAllAdvances.toLocaleString()} ج.م</p>
-                    </div>
-                </div>
-                <div class="text-xs font-black px-3 py-1.5 rounded-lg bg-black/5 dark:bg-white/5">
-                    صافي التغير: ${netDiff >= 0 ? 'زيادة' : 'نقص'} ${Math.abs(netDiff).toLocaleString()} ج.م (${Math.abs(ratePercent).toFixed(1)}%)
-                </div>
-            `;
-        }
-
-        function exportPayrollAnalyticsPDF() {
-            renderPayrollAnalytics();
-
-            const dateFrom = document.getElementById('payrollDateFrom').value;
-            const dateTo = document.getElementById('payrollDateTo').value;
-            const sourceCard = document.getElementById('payrollAnalyticsCard');
-
-            if (!dateFrom || !dateTo || dateFrom > dateTo) {
-                showToast('يرجى تحديد فترة زمنية صحيحة أولاً قبل التصدير', 'error');
-                return;
-            }
-
-            if (!appData.employees || appData.employees.length === 0) {
-                showToast('لا توجد بيانات موظفين لتصديرها', 'error');
-                return;
-            }
-
-            const btn = document.getElementById('exportPayrollPdfBtn');
-            const originalHtml = btn.innerHTML;
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري التصدير...';
-
-            const isDark = document.documentElement.classList.contains('dark');
-            const bgColor = isDark ? '#0f172a' : '#f3f4f6';
-
-            const filename = `تحليل_قيمة_المرتبات_${dateFrom}_إلى_${dateTo}.pdf`;
-
-            const opt = {
-                margin: [8, 8, 8, 8],
-                filename: filename,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: {
-                    scale: 2,
-                    useCORS: true,
-                    letterRendering: true,
-                    backgroundColor: bgColor,
-                    scrollY: 0
-                },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-            };
-
-            html2pdf().set(opt).from(sourceCard).save().then(() => {
-                btn.disabled = false;
-                btn.innerHTML = originalHtml;
-                showToast('تم تصدير تحليل المرتبات بحجم A4 بنجاح!');
-            }).catch(err => {
-                console.error('Payroll PDF export error:', err);
-                btn.disabled = false;
-                btn.innerHTML = originalHtml;
-                showToast('حدث خطأ أثناء تصدير ملف PDF', 'error');
-            });
-        }
-
-        /* ================= TAB 2: ATTENDANCE & FINANCIAL LOGS ================= */
-        function setLogType(type) {
-            const attForm = document.getElementById('attendanceForm');
-            const finForm = document.getElementById('financialForm');
-            const btnAtt = document.getElementById('typeBtn-attendance');
-            const btnFin = document.getElementById('typeBtn-financial');
-
-            if (type === 'attendance') {
-                attForm.classList.remove('hidden');
-                finForm.classList.add('hidden');
-                btnAtt.className = 'log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-glitch-purple bg-glitch-purple text-white shadow-sm';
-                btnFin.className = 'log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300';
-            } else {
-                finForm.classList.remove('hidden');
-                attForm.classList.add('hidden');
-                btnFin.className = 'log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-glitch-pink bg-glitch-pink text-white shadow-sm';
-                btnAtt.className = 'log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300';
-            }
-        }
-
-        function computeHoursBetween(inTime, outTime) {
-            if (!inTime || !outTime) return 0;
-            const [inH, inM] = inTime.split(':').map(Number);
-            const [outH, outM] = outTime.split(':').map(Number);
-            let startMins = inH * 60 + inM;
-            let endMins = outH * 60 + outM;
-            if (endMins < startMins) endMins += 24 * 60;
-            return Math.round(((endMins - startMins) / 60) * 100) / 100;
-        }
-
-        function calculateAttHours() {
-            const empId = document.getElementById('attEmpSelect').value;
-            const inTime = document.getElementById('attInTime').value;
-            const outTime = document.getElementById('attOutTime').value;
-            const display = document.getElementById('calculatedHoursDisplay');
-            const statusEl = document.getElementById('attMatchStatus');
-
-            if (!inTime || !outTime) {
-                display.innerText = '0 ساعة';
-                statusEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700';
-                statusEl.innerText = 'في انتظار إدخال المواعيد';
-                return 0;
-            }
-
-            const hours = computeHoursBetween(inTime, outTime);
-            display.innerText = `${hours} ساعة`;
-
-            const emp = appData.employees.find(e => e.id === empId);
-            if (emp) {
-                const diff = Math.round((hours - emp.dailyHours) * 100) / 100;
-                if (diff > 0) {
-                    statusEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-500';
-                    statusEl.innerText = `إضافي +${diff} ساعة`;
-                } else if (diff < 0) {
-                    statusEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500';
-                    statusEl.innerText = `نقص ${Math.abs(diff)} ساعة`;
-                } else {
-                    statusEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-glitch-neon/15 text-glitch-neon';
-                    statusEl.innerText = 'مطابق لساعات العمل الأساسية';
-                }
-            }
-            return hours;
-        }
-
-        function handleAttendanceSubmit(e) {
-            e.preventDefault();
-            const empId = document.getElementById('attEmpSelect').value;
-            const date = document.getElementById('attDate').value;
-            const inTime = document.getElementById('attInTime').value;
-            const outTime = document.getElementById('attOutTime').value;
-
-            if (!empId) {
-                showToast('يرجى إضافة موظف أولاً', 'error');
-                return;
-            }
-
-            const hoursWorked = calculateAttHours();
-            const existingIdx = appData.logs.findIndex(l => l.empId === empId && l.date === date && l.type === 'attendance');
-
-            const newLog = {
-                id: existingIdx !== -1 ? appData.logs[existingIdx].id : 'log_' + Date.now(),
-                empId,
-                date,
-                type: 'attendance',
-                inTime,
-                outTime,
-                hoursWorked,
-                notes: 'حضور وانصراف'
-            };
-
-            if (existingIdx !== -1) {
-                appData.logs[existingIdx] = newLog;
-                showToast('تم تحديث سجل الحضور لهذا اليوم بنجاح');
-            } else {
-                appData.logs.push(newLog);
-                showToast('تم تسجيل الحضور والانصراف بنجاح');
-            }
-
-            saveData();
-            renderLogsTable();
-            renderPerformanceAnalytics();
-            renderPayrollAnalytics();
-            if (portalStep === 'grid') renderPortalEmployeesGrid();
-            if (portalStep === 'action') updateEmployeePortalStatus();
-        }
-
-        function handleFinancialSubmit(e) {
-            e.preventDefault();
-            const empId = document.getElementById('finEmpSelect').value;
-            const type = document.getElementById('finType').value;
-            const amount = parseFloat(document.getElementById('finAmount').value);
-            const date = document.getElementById('finDate').value;
-            const notes = document.getElementById('finNotes').value.trim();
-
-            if (!empId) {
-                showToast('يرجى إضافة موظف أولاً', 'error');
-                return;
-            }
-
-            const defaultNoteMap = {
-                bonus: 'بونص / حافز',
-                deduction: 'خصم إداري',
-                advance: 'سلفة نقدية'
-            };
-
-            appData.logs.push({
-                id: 'log_' + Date.now(),
-                empId,
-                date,
-                type,
-                amount,
-                notes: notes || defaultNoteMap[type]
-            });
-
-            saveData();
-            document.getElementById('finAmount').value = '';
-            document.getElementById('finNotes').value = '';
-            renderLogsTable();
-            renderPerformanceAnalytics();
-            renderPayrollAnalytics();
-            showToast('تم تسجيل الحركة المالية بنجاح');
-        }
-
-        function renderLogsTable() {
-            const tbody = document.getElementById('logsTableBody');
-            const filterEmp = document.getElementById('logFilterEmp').value;
-            const filterType = document.getElementById('logFilterType').value;
-            const dateFrom = document.getElementById('logFilterFrom').value;
-            const dateTo = document.getElementById('logFilterTo').value;
-
-            let filtered = appData.logs.filter(l => {
-                if (filterEmp !== 'ALL' && l.empId !== filterEmp) return false;
-                if (filterType !== 'ALL' && l.type !== filterType) return false;
-                if (dateFrom && l.date < dateFrom) return false;
-                if (dateTo && l.date > dateTo) return false;
-                return true;
-            });
-
-            filtered.sort((a, b) => b.date.localeCompare(a.date));
-
-            if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="text-center p-4 text-gray-400">لا توجد سجلات مطابقة للبحث</td></tr>`;
-                return;
-            }
-
-            const typeLabels = {
-                attendance: `<span class="px-2 py-0.5 rounded text-xs font-bold bg-glitch-neon/15 text-glitch-neon">حضور وانصراف</span>`,
-                bonus: `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/15 text-emerald-500">بونص (+)</span>`,
-                deduction: `<span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/15 text-rose-500">خصم (-)</span>`,
-                advance: `<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/15 text-amber-500">سلفة (-)</span>`
-            };
-
-            tbody.innerHTML = '';
-            filtered.forEach(log => {
-                const emp = appData.employees.find(e => e.id === log.empId);
-                const detail = log.type === 'attendance'
-                    ? `${log.inTime || '-'} → ${log.outTime || 'جاري العمل'} (${log.hoursWorked || 0} ساعة)`
-                    : `${Number(log.amount).toLocaleString()} ج.م`;
-
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-gray-50 dark:hover:bg-gray-800/40';
-                tr.innerHTML = `
-                    <td class="p-3 text-xs font-semibold">${log.date}</td>
-                    <td class="p-3">${renderEmployeeBadgeHtml(emp, 'w-8 h-8')}</td>
-                    <td class="p-3">${typeLabels[log.type] || log.type}</td>
-                    <td class="p-3 font-bold text-xs">${detail}</td>
-                    <td class="p-3 text-xs text-gray-500">${log.notes || '-'}</td>
-                    <td class="p-3 text-center">
-                        <button onclick="deleteLog('${log.id}')" class="px-2.5 py-1 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white text-xs font-semibold">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        function deleteLog(logId) {
-            showConfirmModal('هل أنت متأكد من حذف هذا السجل؟', () => {
-                appData.logs = appData.logs.filter(l => l.id !== logId);
-                saveData();
-                renderLogsTable();
-                renderPerformanceAnalytics();
-                renderPayrollAnalytics();
-                if (portalStep === 'grid') renderPortalEmployeesGrid();
-                if (portalStep === 'action') updateEmployeePortalStatus();
-                showToast('تم حذف السجل بنجاح');
-            });
-        }
-
-        /* ================= TAB 3: COMPREHENSIVE REPORTS ================= */
-        function renderComprehensiveReport() {
-            const tbody = document.getElementById('comprehensiveReportBody');
-            const empId = document.getElementById('reportEmpSelect').value;
-            const dateFrom = document.getElementById('reportDateFrom').value;
-            const dateTo = document.getElementById('reportDateTo').value;
-
-            tbody.innerHTML = '';
-
-            if (!dateFrom || !dateTo || dateFrom > dateTo) {
-                tbody.innerHTML = `<tr><td colspan="9" class="text-center p-4 text-gray-400">حدد الفترة الزمنية أولاً</td></tr>`;
-                return;
-            }
-
-            const targetEmps = (empId === 'ALL') ? appData.employees : appData.employees.filter(e => e.id === empId);
-            const datesList = getDatesList(dateFrom, dateTo);
-
-            let rowsHtml = '';
-
-            targetEmps.forEach(emp => {
-                const hourlyRate = emp.salary / (30 * emp.dailyHours);
-                const dailyRate = emp.salary / 30;
-                const monthlyOffQuota = Number(emp.offDays || 0);
-
-                const usedOffDaysByMonth = {};
-
-                datesList.forEach(dStr => {
-                    const monthKey = dStr.slice(0, 7);
-                    if (usedOffDaysByMonth[monthKey] === undefined) {
-                        usedOffDaysByMonth[monthKey] = 0;
-                    }
-
-                    const dayLogs = appData.logs.filter(l => l.empId === emp.id && l.date === dStr);
-                    const attLog = dayLogs.find(l => l.type === 'attendance');
-
-                    let bonusSum = dayLogs.filter(l => l.type === 'bonus').reduce((s,l) => s + l.amount, 0);
-                    let dedSum = dayLogs.filter(l => l.type === 'deduction').reduce((s,l) => s + l.amount, 0);
-                    const advSum = dayLogs.filter(l => l.type === 'advance').reduce((s,l) => s + l.amount, 0);
-
-                    const isPresent = !!attLog;
-                    let extraNotes = [];
-                    let isPaidOffDay = false;
-
-                    if (isPresent) {
-                        if (attLog.outTime) {
-                            const diff = attLog.hoursWorked - emp.dailyHours;
-                            if (diff > 0) {
-                                bonusSum += Math.round(diff * hourlyRate);
-                            } else if (diff < 0) {
-                                dedSum += Math.round(Math.abs(diff) * hourlyRate);
-                            }
-                        }
-                    } else {
-                        if (usedOffDaysByMonth[monthKey] < monthlyOffQuota) {
-                            usedOffDaysByMonth[monthKey]++;
-                            isPaidOffDay = true;
-                            extraNotes.push("إجازة رسمية مدفوعة");
-                        } else {
-                            dedSum += Math.round(dailyRate);
-                            extraNotes.push("خصم غياب (تجاوز الإجازات)");
-                        }
-                    }
-
-                    const statusBadge = isPresent
-                        ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/10 text-emerald-500">حضور</span>`
-                        : (isPaidOffDay
-                            ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-500/10 text-blue-500">إجازة</span>`
-                            : `<span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/10 text-rose-500">غياب بالخصم</span>`);
-
-                    const attTimes = isPresent ? `${attLog.inTime || '-'} - ${attLog.outTime || 'جاري العمل'}` : '-';
-                    const hours = isPresent ? (attLog.outTime ? `${attLog.hoursWorked} س` : 'جاري') : '-';
-
-                    const logNotes = dayLogs.map(l => l.notes).filter(Boolean).join(' | ');
-                    const finalNotes = [logNotes, ...extraNotes].filter(Boolean).join(' - ') || '-';
-
-                    rowsHtml += `
-                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40">
-                            <td class="p-3 text-xs font-medium">${dStr}</td>
-                            <td class="p-3">${renderEmployeeBadgeHtml(emp, 'w-8 h-8')}</td>
-                            <td class="p-3">${statusBadge}</td>
-                            <td class="p-3 text-xs">${attTimes}</td>
-                            <td class="p-3 font-semibold">${hours}</td>
-                            <td class="p-3 text-emerald-500 font-bold">${bonusSum ? '+' + bonusSum : '-'}</td>
-                            <td class="p-3 text-rose-500 font-bold">${dedSum ? '-' + dedSum : '-'}</td>
-                            <td class="p-3 text-amber-500 font-bold">${advSum ? '-' + advSum : '-'}</td>
-                            <td class="p-3 text-xs text-gray-500">${finalNotes}</td>
-                        </tr>
-                    `;
-                });
-            });
-
-            tbody.innerHTML = rowsHtml || `<tr><td colspan="9" class="text-center p-4 text-gray-400">لا توجد بيانات متاحة</td></tr>`;
-        }
-
-        function exportComprehensiveReportPDF() {
-            renderComprehensiveReport();
-
-            const empSelect = document.getElementById('reportEmpSelect');
-            const empId = empSelect.value;
-            const empName = empSelect.options[empSelect.selectedIndex] ? empSelect.options[empSelect.selectedIndex].text : 'جميع الموظفين';
-            const dateFrom = document.getElementById('reportDateFrom').value;
-            const dateTo = document.getElementById('reportDateTo').value;
-
-            if (!dateFrom || !dateTo || dateFrom > dateTo) {
-                showToast('يرجى تحديد الفترة الزمنية أولاً قبل التصدير', 'error');
-                return;
-            }
-
-            const tbody = document.getElementById('comprehensiveReportBody');
-            const rows = Array.from(tbody.querySelectorAll('tr'));
-
-            if (rows.length === 0 || (rows.length === 1 && rows[0].querySelectorAll('td').length < 9)) {
-                showToast('لا توجد بيانات معروضة حالياً لتصديرها إلى PDF', 'error');
-                return;
-            }
-
-            const datesList = getDatesList(dateFrom, dateTo);
-            const targetEmps = (empId === 'ALL') ? appData.employees : appData.employees.filter(e => e.id === empId);
-            const singleEmp = targetEmps.length === 1 ? targetEmps[0] : null;
-            const singleEmpPhoto = singleEmp ? sanitizePhotoUrl(singleEmp.photoUrl) : '';
-            const brandLogoUrl = getBrandLogoUrl();
-
-            let aggRequiredHours = 0;
-            let aggActualHours = 0;
-            let aggBaseSalary = 0;
-            let aggBonus = 0;
-            let aggDeductions = 0;
-            let aggAdvances = 0;
-            let aggBasePlusBonus = 0;
-            let aggNetPayable = 0;
-
-            targetEmps.forEach(emp => {
-                const s = computeEmployeePeriodSummary(emp, datesList);
-                aggRequiredHours += s.requiredWorkHours;
-                aggActualHours += s.actualWorkedHours;
-                aggBaseSalary += Math.round(s.periodBaseSalary);
-                aggBonus += Math.round(s.totalBonus);
-                aggDeductions += Math.round(s.totalDeductions);
-                aggAdvances += Math.round(s.totalAdvances);
-                aggBasePlusBonus += Math.round(s.basePlusBonus);
-                aggNetPayable += Math.round(s.netPayable);
-            });
-
-            let presentCount = 0;
-            let offCount = 0;
-            let absentCount = 0;
-
-            let cleanRowsHtml = '';
-            rows.forEach((tr, idx) => {
-                const cells = tr.querySelectorAll('td');
-                if (cells.length < 9) return;
-
-                const dText = cells[0].innerText.trim();
-                const eText = cells[1].innerText.trim();
-                const statusText = cells[2].innerText.trim();
-                const timesText = cells[3].innerText.trim();
-                const hoursText = cells[4].innerText.trim();
-                const bonusText = cells[5].innerText.trim();
-                const dedText = cells[6].innerText.trim();
-                const advText = cells[7].innerText.trim();
-                const notesText = cells[8].innerText.trim();
-
-                if (statusText.includes('حضور')) presentCount++;
-                else if (statusText.includes('إجازة')) offCount++;
-                else if (statusText.includes('غياب')) absentCount++;
-
-                let statusColor = '#059669';
-                let statusBg = '#ecfdf5';
-                if (statusText.includes('إجازة')) {
-                    statusColor = '#2563eb';
-                    statusBg = '#eff6ff';
-                } else if (statusText.includes('غياب')) {
-                    statusColor = '#e11d48';
-                    statusBg = '#fff1f2';
-                }
-
-                const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
-
-                cleanRowsHtml += `
-                    <tr style="background-color: ${rowBg}; border-bottom: 1px solid #e2e8f0;">
-                        <td style="padding: 6px 5px; font-weight: 600; white-space: nowrap;">${dText}</td>
-                        <td style="padding: 6px 5px; font-weight: 700;">${eText}</td>
-                        <td style="padding: 6px 5px;">
-                            <span style="background:${statusBg}; color:${statusColor}; padding:2px 6px; border-radius:4px; font-weight:700; font-size:10px;">${statusText}</span>
-                        </td>
-                        <td style="padding: 6px 5px; direction: ltr; text-align: right;">${timesText}</td>
-                        <td style="padding: 6px 5px; font-weight: 700;">${hoursText}</td>
-                        <td style="padding: 6px 5px; color: #059669; font-weight: 700;">${bonusText}</td>
-                        <td style="padding: 6px 5px; color: #e11d48; font-weight: 700;">${dedText}</td>
-                        <td style="padding: 6px 5px; color: #d97706; font-weight: 700;">${advText}</td>
-                        <td style="padding: 6px 5px; color: #475569; font-size: 10px;">${notesText}</td>
-                    </tr>
-                `;
-            });
-
-            const printNow = new Date().toLocaleString('ar-EG');
-
-            const pdfContainer = document.createElement('div');
-            pdfContainer.setAttribute('dir', 'rtl');
-            pdfContainer.style.cssText = `
-                font-family: 'Cairo', sans-serif;
-                background: #ffffff;
-                color: #0f172a;
-                padding: 18px;
-                width: 100%;
-                box-sizing: border-box;
-                direction: rtl;
-                text-align: right;
-            `;
-
-            const pdfBrandAvatar = brandLogoUrl
-                ? `<img src="${brandLogoUrl}" alt="جليتش بلايستيشن وكافيه" style="width: 46px; height: 46px; border-radius: 12px; object-fit: cover; border: 2px solid #7c3aed; display: inline-block; vertical-align: middle; margin-left: 10px;">`
-                : '';
-
-            const pdfHeaderEmpAvatar = singleEmpPhoto
-                ? `<img src="${singleEmpPhoto}" alt="${empName}" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; object-position: center top; border: 2px solid #7c3aed; display: inline-block; vertical-align: middle; margin-left: 8px;">`
-                : '';
-
-            pdfContainer.innerHTML = `
-                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #7c3aed; padding-bottom: 10px; margin-bottom: 12px;">
-                    <div style="display: flex; align-items: center;">
-                        ${pdfBrandAvatar}
-                        <div>
-                            <h1 style="margin: 0; font-size: 19px; font-weight: 900; color: #7c3aed;">جليتش بلايستيشن وكافيه</h1>
-                            <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b; font-weight: 600;">التقرير الشامل للحضور والانصراف والحركات المالية</p>
-                        </div>
-                    </div>
-                    <div style="text-align: left; font-size: 11px; color: #334155; display: flex; align-items: center; gap: 8px;">
-                        ${pdfHeaderEmpAvatar}
-                        <div>
-                            <div><strong>الموظف:</strong> ${empName}</div>
-                            <div><strong>الفترة:</strong> من ${dateFrom} إلى ${dateTo}</div>
-                            <div style="color: #64748b; font-size: 10px;">تاريخ الاستخراج: ${printNow}</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px;">
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px;">
-                        <div style="font-size: 10px; color: #64748b; font-weight: 600;">الحضور / الإجازات / الغياب</div>
-                        <div style="font-size: 11px; font-weight: 800; color: #0f172a; margin-top: 2px;">${presentCount} حضور | ${offCount} إجازة | ${absentCount} غياب</div>
-                    </div>
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px;">
-                        <div style="font-size: 10px; color: #64748b; font-weight: 600;">إجمالي ساعات العمل المطلوبة</div>
-                        <div style="font-size: 13px; font-weight: 800; color: #334155; margin-top: 2px;">${aggRequiredHours.toFixed(1)} ساعة</div>
-                    </div>
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px;">
-                        <div style="font-size: 10px; color: #64748b; font-weight: 600;">إجمالي ساعات العمل الفعلية</div>
-                        <div style="font-size: 13px; font-weight: 800; color: #7c3aed; margin-top: 2px;">${aggActualHours.toFixed(1)} ساعة</div>
-                    </div>
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px;">
-                        <div style="font-size: 10px; color: #64748b; font-weight: 600;">المرتب الأساسي (للفترة)</div>
-                        <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 2px;">${aggBaseSalary.toLocaleString()} ج.م</div>
-                    </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px;">
-                    <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 7px 10px;">
-                        <div style="font-size: 10px; color: #065f46; font-weight: 700;">إجمالي البونص والحوافز (+)</div>
-                        <div style="font-size: 13px; font-weight: 800; color: #059669; margin-top: 2px;">+${aggBonus.toLocaleString()} ج.م</div>
-                    </div>
-                    <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 7px 10px;">
-                        <div style="font-size: 10px; color: #1e40af; font-weight: 700;">المرتب الأساسي + البونص والحوافز</div>
-                        <div style="font-size: 13px; font-weight: 800; color: #1d4ed8; margin-top: 2px;">${aggBasePlusBonus.toLocaleString()} ج.م</div>
-                    </div>
-                    <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 8px; padding: 7px 10px;">
-                        <div style="font-size: 10px; color: #9f1239; font-weight: 700;">الخصومات والسلف (-)</div>
-                        <div style="font-size: 11px; font-weight: 800; color: #e11d48; margin-top: 2px;">خصم: -${aggDeductions.toLocaleString()} | سلفة: -${aggAdvances.toLocaleString()}</div>
-                    </div>
-                    <div style="background: #f5f3ff; border: 2px solid #7c3aed; border-radius: 8px; padding: 7px 10px;">
-                        <div style="font-size: 10px; color: #5b21b6; font-weight: 800;">الباقي المستحق النهائي</div>
-                        <div style="font-size: 14px; font-weight: 900; color: #7c3aed; margin-top: 2px;">${aggNetPayable.toLocaleString()} ج.م</div>
-                    </div>
-                </div>
-
-                <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: right;">
-                    <thead>
-                        <tr style="background-color: #7c3aed; color: #ffffff;">
-                            <th style="padding: 7px 5px; font-weight: 700;">التاريخ</th>
-                            <th style="padding: 7px 5px; font-weight: 700;">الموظف</th>
-                            <th style="padding: 7px 5px; font-weight: 700;">الحالة</th>
-                            <th style="padding: 7px 5px; font-weight: 700;">حضور / انصراف</th>
-                            <th style="padding: 7px 5px; font-weight: 700;">ساعات العمل</th>
-                            <th style="padding: 7px 5px; font-weight: 700;">بونص (+)</th>
-                            <th style="padding: 7px 5px; font-weight: 700;">خصم (-)</th>
-                            <th style="padding: 7px 5px; font-weight: 700;">سلفة (-)</th>
-                            <th style="padding: 7px 5px; font-weight: 700;">ملاحظات</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${cleanRowsHtml}
-                    </tbody>
-                </table>
-
-                <div style="margin-top: 12px; padding-top: 8px; border-top: 1px dashed #cbd5e1; text-align: center; font-size: 10px; color: #64748b;">
-                    نظام جليتش بلايستيشن وكافيه لإدارة الحضور والمرتبات
-                </div>
-            `;
-
-            const safeName = empName.replace(/\s+/g, '_');
-            const filename = `تقرير_شامل_${safeName}_${dateFrom}_إلى_${dateTo}.pdf`;
-
-            const opt = {
-                margin: [8, 8, 8, 8],
-                filename: filename,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2, useCORS: true, letterRendering: true },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-                pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-            };
-
-            const btn = document.getElementById('exportPdfBtn');
-            const originalHtml = btn.innerHTML;
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري التصدير...';
-
-            html2pdf().set(opt).from(pdfContainer).save().then(() => {
-                btn.disabled = false;
-                btn.innerHTML = originalHtml;
-                showToast('تم تصدير التقرير بصيغة PDF بنجاح!');
-            }).catch(err => {
-                console.error('PDF export error:', err);
-                btn.disabled = false;
-                btn.innerHTML = originalHtml;
-                showToast('حدث خطأ أثناء تصدير ملف PDF', 'error');
-            });
-        }
-
-        /* ================= TAB 4: RECEIPT & STATEMENTS (80mm) ================= */
-        function generateReceipt() {
-            const empId = document.getElementById('receiptEmpSelect').value;
-            const dateFrom = document.getElementById('receiptDateFrom').value;
-            const dateTo = document.getElementById('receiptDateTo').value;
-            const printContainer = document.getElementById('receipt-print-area');
-
-            if (!empId) {
-                printContainer.innerHTML = `<div class="text-center py-8 text-gray-400">برجاء إضافة موظفين أولاً</div>`;
-                return;
-            }
-
-            const emp = appData.employees.find(e => e.id === empId);
-            if (!emp) return;
-
-            const brandLogoUrl = getBrandLogoUrl();
-            const receiptBrandHtml = brandLogoUrl
-                ? `<div style="margin-bottom:4px;"><img src="${brandLogoUrl}" alt="جليتش بلايستيشن وكافيه" style="width:44px; height:44px; border-radius:10px; object-fit:cover; border:1.5px solid #000; display:inline-block;"></div>`
-                : '';
-
-            const datesList = getDatesList(dateFrom, dateTo);
-            const summary = computeEmployeePeriodSummary(emp, datesList);
-
-            let detailRowsHtml = '';
-
-            datesList.forEach(dStr => {
-                const dayLogs = appData.logs.filter(l => l.empId === emp.id && l.date === dStr);
-                const attLog = dayLogs.find(l => l.type === 'attendance');
-
-                const bonus = dayLogs.filter(l => l.type === 'bonus').reduce((s,l) => s + l.amount, 0);
-                const ded = dayLogs.filter(l => l.type === 'deduction').reduce((s,l) => s + l.amount, 0);
-                const adv = dayLogs.filter(l => l.type === 'advance').reduce((s,l) => s + l.amount, 0);
-
-                if (attLog) {
-                    const hrsDisplay = attLog.outTime ? `${attLog.hoursWorked} ساعة` : 'جاري العمل';
-                    detailRowsHtml += `
-                        <tr style="border-bottom:1px dashed #ccc;">
-                            <td style="padding:2px 0;">${dStr}</td>
-                            <td style="padding:2px 0; text-align:center;">حضور</td>
-                            <td style="padding:2px 0; text-align:left;">${hrsDisplay}</td>
-                        </tr>
-                    `;
-                } else {
-                    detailRowsHtml += `
-                        <tr style="border-bottom:1px dashed #ccc;">
-                            <td style="padding:2px 0;">${dStr}</td>
-                            <td style="padding:2px 0; text-align:center;">إجازة/غياب</td>
-                            <td style="padding:2px 0; text-align:left;">-</td>
-                        </tr>
-                    `;
-                }
-
-                if (bonus > 0) {
-                    detailRowsHtml += `
-                        <tr style="border-bottom:1px dashed #ccc;">
-                            <td style="padding:2px 0;">${dStr}</td>
-                            <td style="padding:2px 0; text-align:center;">بونص</td>
-                            <td style="padding:2px 0; text-align:left;">+${bonus} ج.م</td>
-                        </tr>
-                    `;
-                }
-
-                if (ded > 0) {
-                    detailRowsHtml += `
-                        <tr style="border-bottom:1px dashed #ccc;">
-                            <td style="padding:2px 0;">${dStr}</td>
-                            <td style="padding:2px 0; text-align:center;">خصم</td>
-                            <td style="padding:2px 0; text-align:left;">-${ded} ج.م</td>
-                        </tr>
-                    `;
-                }
-
-                if (adv > 0) {
-                    detailRowsHtml += `
-                        <tr style="border-bottom:1px dashed #ccc;">
-                            <td style="padding:2px 0;">${dStr}</td>
-                            <td style="padding:2px 0; text-align:center;">سلفة</td>
-                            <td style="padding:2px 0; text-align:left;">-${adv} ج.م</td>
-                        </tr>
-                    `;
-                }
-            });
-
-            printContainer.innerHTML = `
-                <div style="text-align: center; border-bottom: 2px dashed #000; padding-bottom: 8px; margin-bottom: 8px; font-weight: 900;">
-                    ${receiptBrandHtml}
-                    <div style="font-size: 15px; font-weight: 900;">جليتش بلايستيشن وكافيه</div>
-                    <div style="font-size: 10px; font-weight: 900;">GLITCH PLAYSTATION & CAFE</div>
-                    <div style="font-size: 9px; margin-top:2px; font-weight: 900;">إيصال تسوية راتب وحسابات موظف</div>
-                </div>
-
-                <div style="margin-bottom: 8px; font-size: 11px; font-weight: 800;">
-                    <div><b>الموظف:</b> ${emp.name}</div>
-                    <div><b>الفترة:</b> من ${dateFrom} إلى ${dateTo}</div>
-                    <div><b>الراتب الأساسي:</b> ${summary.periodBaseSalary.toLocaleString()} ج.م</div>
-                </div>
-
-                <div style="border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 4px 0; margin-bottom: 8px; font-weight: 800;">
-                    <div style="font-weight: 900; text-align: center; margin-bottom: 4px;">ملخص الاستحقاقات والاستقطاعات</div>
-
-                    <div style="display:flex; justify-content:space-between;">
-                        <span>ساعات إضافية (${summary.overtimeHours.toFixed(1)}س):</span>
-                        <span>+${Math.round(summary.overtimeVal)} ج.م</span>
-                    </div>
-                    <div style="display:flex; justify-content:space-between;">
-                        <span>إجمالي الحوافز والبونص:</span>
-                        <span>+${summary.manualBonus} ج.م</span>
-                    </div>
-                    <div style="display:flex; justify-content:space-between;">
-                        <span>ساعات ناقصة (${summary.deficitHours.toFixed(1)}س):</span>
-                        <span>-${Math.round(summary.deficitVal)} ج.م</span>
-                    </div>
-                    <div style="display:flex; justify-content:space-between;">
-                        <span>خصم غياب بدون إجازة (${summary.unpaidAbsentDays} يوم):</span>
-                        <span>-${Math.round(summary.absentDedVal)} ج.م</span>
-                    </div>
-                    <div style="display:flex; justify-content:space-between;">
-                        <span>إجمالي الخصومات المالية:</span>
-                        <span>-${summary.manualDeduction} ج.م</span>
-                    </div>
-                    <div style="display:flex; justify-content:space-between;">
-                        <span>إجمالي السلف المسحوبة:</span>
-                        <span>-${summary.totalAdvances} ج.م</span>
-                    </div>
-                </div>
-
-                <div style="text-align: center; background-color: #eee; padding: 6px; border-radius: 4px; margin-bottom: 10px; font-weight: 900;">
-                    <div style="font-size: 11px; font-weight: 900;">صافي المستحق النهائي</div>
-                    <div style="font-size: 17px; font-weight: 900; color: #000;">${Math.round(summary.netPayable).toLocaleString()} ج.م</div>
-                </div>
-
-                <div style="font-size: 10px; font-weight: 900; margin-bottom: 4px;">التفاصيل اليومية للحركات:</div>
-                <div style="font-size: 10px; font-weight: 800;">
-                    <table style="width:100%; text-align:right; border-collapse:collapse; font-weight:800;">
-                        <thead>
-                            <tr style="border-bottom:1.5px solid #000; font-weight:900;">
-                                <th style="padding:2px 0;">التاريخ</th>
-                                <th style="text-align:center; padding:2px 0;">نوع الحركة</th>
-                                <th style="text-align:left; padding:2px 0;">القيمة</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${detailRowsHtml}
-                        </tbody>
-                    </table>
-                </div>
-
-                <div style="text-align: center; margin-top: 12px; border-top: 1px dashed #000; padding-top: 8px; font-size: 9px; font-weight: 800;">
-                    <div>توقيع الموظف: ...........................</div>
-                    <div style="margin-top: 4px; font-style: italic; font-weight: 900;">تم الاستلام والحساب بنجاح - جليتش كافيه</div>
-                </div>
-            `;
-        }
-
-        /* ================= EXCEL EXPORT ================= */
-        function exportToExcel() {
-            const empId = document.getElementById('receiptEmpSelect').value;
-            const emp = appData.employees.find(e => e.id === empId);
-            const name = emp ? emp.name : 'جميع_الموظفين';
-
-            const table = document.createElement('table');
-            const logs = appData.logs;
-
-            let html = `
-                <tr>
-                    <th>التاريخ</th>
-                    <th>اسم الموظف</th>
-                    <th>نوع الحركة</th>
-                    <th>تفاصيل الحضور/المبلغ</th>
-                    <th>ملاحظات</th>
-                </tr>
-            `;
-
-            logs.forEach(l => {
-                const e = appData.employees.find(x => x.id === l.empId);
-                html += `
-                    <tr>
-                        <td>${l.date}</td>
-                        <td>${e ? e.name : ''}</td>
-                        <td>${l.type}</td>
-                        <td>${l.type === 'attendance' ? l.hoursWorked + 'ساعة' : l.amount}</td>
-                        <td>${l.notes || ''}</td>
-                    </tr>
-                `;
-            });
-
-            table.innerHTML = html;
-            const wb = XLSX.utils.table_to_book(table, { sheet: "تقرير المرتبات" });
-            XLSX.writeFile(wb, `تقرير_مرتبات_جليتش_${name}.xlsx`);
-            showToast('تم تصدير ملف Excel بنجاح!');
-        }
-
-        /* ================= TAB 5: BACKUP & DATA CONTROL ================= */
-        function exportBackupFile() {
-            const jsonStr = JSON.stringify(appData, null, 2);
-            const blob = new Blob([jsonStr], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `Glitch_Backup_${new Date().toISOString().slice(0,10)}.json`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast('تم تحميل ملف النسخة الاحتياطية');
-        }
-
-        function copyBackupCode() {
-            const jsonStr = JSON.stringify(appData);
-            const ta = document.createElement('textarea');
-            ta.value = jsonStr;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            showToast('تم نسخ كود النسخة الاحتياطية إلى الحافظة بنجاح!');
-        }
-
-        function restoreBackupData() {
-            const fileInput = document.getElementById('importFileInput');
-            const codeInput = document.getElementById('importCodeInput').value.trim();
-
-            if (fileInput.files.length > 0) {
-                const file = fileInput.files[0];
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    try {
-                        const imported = JSON.parse(e.target.result);
-                        if (imported.employees && imported.logs) {
-                            appData = {
-                                employees: imported.employees.map(emp => ({ ...emp, photoUrl: emp.photoUrl || '' })),
-                                logs: imported.logs,
-                                dashboardPin: imported.dashboardPin || getDashboardPin(),
-                                brandLogoUrl: sanitizePhotoUrl(imported.brandLogoUrl || '')
-                            };
-                            saveData();
-                            refreshAllViews();
-                            showToast('تم استرداد البيانات ومزامنتها سحابياً بنجاح!');
-                        } else {
-                            showToast('ملف غير صالح!', 'error');
-                        }
-                    } catch(err) {
-                        showToast('حدث خطأ أثناء قراءة الملف!', 'error');
-                    }
-                };
-                reader.readAsText(file);
-            } else if (codeInput) {
-                try {
-                    const imported = JSON.parse(codeInput);
-                    if (imported.employees && imported.logs) {
-                        appData = {
-                            employees: imported.employees.map(emp => ({ ...emp, photoUrl: emp.photoUrl || '' })),
-                            logs: imported.logs,
-                            dashboardPin: imported.dashboardPin || getDashboardPin(),
-                            brandLogoUrl: sanitizePhotoUrl(imported.brandLogoUrl || '')
-                        };
-                        saveData();
-                        refreshAllViews();
-                        document.getElementById('importCodeInput').value = '';
-                        showToast('تم استرداد البيانات ومزامنتها سحابياً بنجاح!');
-                    } else {
-                        showToast('كود غير صالح!', 'error');
-                    }
-                } catch(err) {
-                    showToast('كود JSON غير صحيح!', 'error');
-                }
-            } else {
-                showToast('الرجاء اختيار ملف أو لصق كود JSON أولاً.', 'error');
-            }
-        }
-
-        function confirmResetAllData() {
-            showConfirmModal('تنبيه هام جداً: هل أنت متأكد تماماً من مسح كافة البيانات؟ سيتم تصفير الموظفين والسجلات محلياً وعلى السحابة نهائياً!', () => {
-                localStorage.removeItem(STORAGE_KEY);
-                appData = { employees: [], logs: [], dashboardPin: getDashboardPin(), brandLogoUrl: getBrandLogoUrl() };
-                selectedPortalEmpId = '';
-                if (portalStep === 'action') setPortalStep('grid');
-                saveData();
-                refreshAllViews();
-                showToast('تم مسح جميع البيانات بنجاح للبدء من جديد.');
-            });
-        }
-    </script>
-    <script>
-        if ("serviceWorker" in navigator) {
-            window.addEventListener("load", () => {
-                navigator.serviceWorker.register("./sw.js");
-            });
-        }
-    </script>
-</body>
-</html>
