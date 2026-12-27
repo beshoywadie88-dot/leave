@@ -683,7 +683,7 @@
                                 <th class="p-3">النوع</th>
                                 <th class="p-3">تفاصيل الحضور / المبلغ</th>
                                 <th class="p-3">ملاحظات</th>
-                                <th class="p-3 text-center">حذف</th>
+                                <th class="p-3 text-center">تعديل / حذف</th>
                             </tr>
                         </thead>
                         <tbody id="logsTableBody" class="divide-y divide-gray-100 dark:divide-glitch-darkBorder"></tbody>
@@ -2207,7 +2207,7 @@
 
             const monthsSet = new Set(activeDates.map(d => d.slice(0, 7)));
             const monthsCount = monthsSet.size;
-            const periodBaseSalary = activeDates.length > 0 ? (salary * (activeDates.length / 30)) : 0;
+            const periodBaseSalary = activeDates.length > 0 ? (salary * monthsCount) : 0;
 
             let workedDays = 0;
             let paidOffDays = 0;
@@ -2562,6 +2562,41 @@
             return hours;
         }
 
+        let editingLogId = null;
+
+        function cancelEditLog() {
+            editingLogId = null;
+            document.getElementById('finAmount').value = '';
+            document.getElementById('finNotes').value = '';
+            document.getElementById('attInTime').value = '';
+            document.getElementById('attOutTime').value = '';
+            calculateAttHours();
+        }
+
+        function editLog(logId) {
+            const log = appData.logs.find(l => l.id === logId);
+            if (!log) return;
+            editingLogId = log.id;
+
+            if (log.type === 'attendance') {
+                setLogType('attendance');
+                document.getElementById('attEmpSelect').value = log.empId;
+                document.getElementById('attDate').value = log.date;
+                document.getElementById('attInTime').value = log.inTime || '';
+                document.getElementById('attOutTime').value = log.outTime || '';
+                calculateAttHours();
+                document.getElementById('attendanceForm').scrollIntoView({ behavior: 'smooth' });
+            } else {
+                setLogType('financial');
+                document.getElementById('finEmpSelect').value = log.empId;
+                document.getElementById('finType').value = log.type;
+                document.getElementById('finAmount').value = log.amount || '';
+                document.getElementById('finDate').value = log.date;
+                document.getElementById('finNotes').value = log.notes || '';
+                document.getElementById('financialForm').scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
         function handleAttendanceSubmit(e) {
             e.preventDefault();
             const empId = document.getElementById('attEmpSelect').value;
@@ -2575,7 +2610,10 @@
             }
 
             const hoursWorked = calculateAttHours();
-            const existingIdx = appData.logs.findIndex(l => l.empId === empId && l.date === date && l.type === 'attendance');
+            const editingIdx = editingLogId ? appData.logs.findIndex(l => l.id === editingLogId) : -1;
+            const existingIdx = editingIdx !== -1
+                ? editingIdx
+                : appData.logs.findIndex(l => l.empId === empId && l.date === date && l.type === 'attendance');
             const nowTs = Date.now();
 
             const newLog = {
@@ -2586,7 +2624,7 @@
                 inTime,
                 outTime,
                 hoursWorked,
-                notes: 'حضور وانصراف',
+                notes: existingIdx !== -1 && appData.logs[existingIdx].notes ? appData.logs[existingIdx].notes : 'حضور وانصراف',
                 updatedAt: nowTs
             };
 
@@ -2598,6 +2636,7 @@
                 showToast('تم تسجيل الحضور والانصراف بنجاح');
             }
 
+            editingLogId = null;
             saveData();
             refreshAllViews();
         }
@@ -2622,6 +2661,28 @@
             };
 
             const nowTs = Date.now();
+            if (editingLogId) {
+                const idx = appData.logs.findIndex(l => l.id === editingLogId);
+                if (idx !== -1) {
+                    appData.logs[idx] = {
+                        ...appData.logs[idx],
+                        empId,
+                        date,
+                        type,
+                        amount,
+                        notes: notes || defaultNoteMap[type],
+                        updatedAt: nowTs
+                    };
+                    editingLogId = null;
+                    saveData();
+                    document.getElementById('finAmount').value = '';
+                    document.getElementById('finNotes').value = '';
+                    refreshAllViews();
+                    showToast('تم تعديل الحركة المالية بنجاح');
+                    return;
+                }
+                editingLogId = null;
+            }
             appData.logs.push({
                 id: 'log_' + empId + '_' + date + '_' + nowTs,
                 empId,
@@ -2683,7 +2744,10 @@
                     <td class="p-3">${typeLabels[log.type] || log.type}</td>
                     <td class="p-3 font-bold text-xs">${detail}</td>
                     <td class="p-3 text-xs text-gray-500">${log.notes || '-'}</td>
-                    <td class="p-3 text-center">
+                    <td class="p-3 text-center whitespace-nowrap space-x-1 space-x-reverse">
+                        <button onclick="editLog('${log.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-500 hover:bg-amber-500 hover:text-white text-xs font-semibold">
+                            <i class="fa-solid fa-pen"></i> تعديل
+                        </button>
                         <button onclick="deleteLog('${log.id}')" class="px-2.5 py-1 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white text-xs font-semibold">
                             <i class="fa-solid fa-trash"></i>
                         </button>
