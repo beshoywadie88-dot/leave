@@ -59,9 +59,20 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
     <style>
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
         body {
             font-family: 'Cairo', sans-serif;
             transition: background-color 0.3s, color 0.3s;
+        }
+        section, .tab-content, table {
+            max-width: 100%;
+        }
+        input[type="date"], input[type="time"], select {
+            max-width: 100%;
+            min-width: 0;
         }
 
         /* Employee Photo Framing */
@@ -128,11 +139,11 @@
         }
     </style>
 </head>
-<body class="bg-gray-100 text-gray-800 dark:bg-glitch-darkBg dark:text-gray-100 min-h-screen flex flex-col">
+<body class="bg-gray-100 text-gray-800 dark:bg-glitch-darkBg dark:text-gray-100 min-h-screen flex flex-col overflow-x-hidden">
 
     <!-- Firebase Authentication Gate Modal -->
     <div id="authGateModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 no-print">
-        <div class="bg-white dark:bg-glitch-darkCard border border-gray-200 dark:border-glitch-darkBorder rounded-3xl max-w-md w-full p-7 shadow-2xl space-y-5">
+        <div class="bg-white dark:bg-glitch-darkCard border border-gray-200 dark:border-glitch-darkBorder rounded-3xl max-w-md w-full p-5 sm:p-7 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto overflow-x-hidden">
             <div class="text-center space-y-2">
                 <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-3xl shadow-lg shadow-glitch-purple/30">
                     <i class="fa-solid fa-cloud-lock"></i>
@@ -231,7 +242,7 @@
     </div>
 
     <!-- Header & Navigation Bar -->
-    <header class="bg-white dark:bg-glitch-darkCard border-b border-gray-200 dark:border-glitch-darkBorder sticky top-0 z-30 shadow-md no-print">
+    <header class="bg-white dark:bg-glitch-darkCard border-b border-gray-200 dark:border-glitch-darkBorder sticky top-0 z-30 shadow-md no-print w-full overflow-x-clip">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-20">
             <div class="flex items-center gap-3">
                 <div id="headerBrandLogoWrap" class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-glitch-purple/30 overflow-hidden shrink-0">
@@ -290,7 +301,7 @@
     </header>
 
     <!-- Main Dynamic Content Container -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 flex-grow w-full">
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-4 sm:mt-6 flex-grow w-full min-w-0 overflow-x-clip">
 
         <!-- ================= DEFAULT VIEW: EMPLOYEE CHECK-IN / CHECK-OUT PORTAL ================= -->
         <section id="employeePortalView" class="max-w-3xl mx-auto py-4 space-y-6">
@@ -449,7 +460,7 @@
                 <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
                     <i class="fa-solid fa-list-check text-glitch-neon"></i> قائمة الموظفين المسجلين
                 </h2>
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto w-full max-w-full">
                     <table class="w-full text-right text-sm">
                         <thead class="bg-gray-100 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 font-bold border-b border-gray-200 dark:border-glitch-darkBorder">
                             <tr>
@@ -674,7 +685,7 @@
                     </div>
                 </div>
 
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto w-full max-w-full">
                     <table class="w-full text-right text-sm">
                         <thead class="bg-gray-100 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 font-bold border-b border-gray-200 dark:border-glitch-darkBorder">
                             <tr>
@@ -721,7 +732,7 @@
                     </div>
                 </div>
 
-                <div id="comprehensiveReportExportArea" class="overflow-x-auto">
+                <div id="comprehensiveReportExportArea" class="overflow-x-auto w-full max-w-full">
                     <table class="w-full text-right text-sm">
                         <thead class="bg-gray-100 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 font-bold border-b border-gray-200 dark:border-glitch-darkBorder">
                             <tr>
@@ -775,7 +786,7 @@
                 </div>
             </div>
 
-            <div class="flex justify-center my-6">
+            <div class="flex justify-center my-6 w-full overflow-x-auto px-1">
                 <div id="receipt-print-area" class="receipt-80mm p-4 shadow-2xl border border-gray-300 rounded-lg bg-white text-black">
                     <div class="text-center py-8 text-gray-400">
                         الرجاء اختيار الموظف والفترة والضغط على "معاينة الفاتورة"
@@ -845,13 +856,13 @@
                             </div>
                             <div class="text-xs">
                                 <div class="font-bold text-gray-800 dark:text-gray-200">معاينة صورة البراند الحالية</div>
-                                <div id="brandCurrentUrlLabel" class="text-[11px] text-gray-400 break-all">الافتراضي (أيقونة النظام)</div>
+                                <div id="brandCurrentUrlLabel" class="text-[11px] text-gray-400 break-all max-w-full">الافتراضي (أيقونة النظام)</div>
                             </div>
                         </div>
 
                         <form onsubmit="handleUpdateBrandLogo(event)" class="flex flex-wrap items-center gap-2">
                             <input type="url" id="brandLogoUrlInput" placeholder="https://example.com/brand-logo.png"
-                                class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 text-xs font-semibold focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                                class="w-full sm:flex-1 sm:min-w-[180px] px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 text-xs font-semibold focus:ring-2 focus:ring-glitch-purple focus:outline-none">
                             <button type="submit" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700">
                                 <i class="fa-solid fa-floppy-disk pl-1"></i> حفظ الصورة
                             </button>
