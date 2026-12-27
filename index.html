@@ -59,20 +59,40 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
     <style>
-        html, body {
-            max-width: 100%;
-            overflow-x: hidden;
+html, body {
+            max-width: 100vw;
+            width: 100%;
+            overflow-x: clip;
         }
         body {
             font-family: 'Cairo', sans-serif;
             transition: background-color 0.3s, color 0.3s;
+            position: relative;
         }
-        section, .tab-content, table {
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+        section, .tab-content, table, form, header, main {
             max-width: 100%;
         }
-        input[type="date"], input[type="time"], select {
+        input, select, textarea, button {
             max-width: 100%;
             min-width: 0;
+        }
+        input[type="date"], input[type="time"] {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            -webkit-appearance: none;
+        }
+        .table-responsive-wrap {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .toast-safe {
+            max-width: calc(100vw - 2.5rem);
         }
 
         /* Employee Photo Framing */
@@ -139,7 +159,7 @@
         }
     </style>
 </head>
-<body class="bg-gray-100 text-gray-800 dark:bg-glitch-darkBg dark:text-gray-100 min-h-screen flex flex-col overflow-x-hidden">
+<body class="bg-gray-100 text-gray-800 dark:bg-glitch-darkBg dark:text-gray-100 min-h-screen flex flex-col overflow-x-clip w-full">
 
     <!-- Firebase Authentication Gate Modal -->
     <div id="authGateModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 no-print">
@@ -217,8 +237,8 @@
     </div>
 
     <!-- Toast Notification Banner -->
-    <div id="toastBanner" class="fixed bottom-5 left-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0 no-print">
-        <div id="toastContent" class="px-5 py-3.5 rounded-2xl shadow-2xl border flex items-center gap-3 text-sm font-bold bg-white dark:bg-glitch-darkCard border-glitch-purple text-gray-800 dark:text-white">
+    <div id="toastBanner" class="fixed bottom-4 left-4 right-4 sm:right-auto sm:left-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0 no-print flex justify-center sm:justify-start">
+        <div id="toastContent" class="toast-safe w-full sm:w-auto px-4 sm:px-5 py-3.5 rounded-2xl shadow-2xl border flex items-center gap-3 text-xs sm:text-sm font-bold bg-white dark:bg-glitch-darkCard border-glitch-purple text-gray-800 dark:text-white">
             <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-500 text-lg"></i>
             <span id="toastMessage">تمت العملية بنجاح</span>
         </div>
@@ -242,7 +262,7 @@
     </div>
 
     <!-- Header & Navigation Bar -->
-    <header class="bg-white dark:bg-glitch-darkCard border-b border-gray-200 dark:border-glitch-darkBorder sticky top-0 z-30 shadow-md no-print w-full overflow-x-clip">
+    <header class="bg-white dark:bg-glitch-darkCard border-b border-gray-200 dark:border-glitch-darkBorder sticky top-0 z-30 shadow-md no-print w-full max-w-full overflow-x-clip">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-20">
             <div class="flex items-center gap-3">
                 <div id="headerBrandLogoWrap" class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-glitch-purple/30 overflow-hidden shrink-0">
@@ -460,7 +480,7 @@
                 <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
                     <i class="fa-solid fa-list-check text-glitch-neon"></i> قائمة الموظفين المسجلين
                 </h2>
-                <div class="overflow-x-auto w-full max-w-full">
+                <div class="table-responsive-wrap">
                     <table class="w-full text-right text-sm">
                         <thead class="bg-gray-100 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 font-bold border-b border-gray-200 dark:border-glitch-darkBorder">
                             <tr>
@@ -510,7 +530,7 @@
                         <p class="text-xs text-gray-500">مقارنة مرتبات الموظفين الشغالين بالمرتبات المستحقة خلال الفترة المفلترة ومعدل الزيادة والنقص</p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto" data-html2canvas-ignore="true">
+                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto min-w-0" data-html2canvas-ignore="true">
                         <span class="text-xs font-semibold text-gray-500">من</span>
                         <input type="date" id="payrollDateFrom" onchange="renderPayrollAnalytics()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-glitch-purple">
                         <span class="text-xs font-semibold text-gray-500">إلى</span>
@@ -662,7 +682,7 @@
                         <i class="fa-solid fa-list text-glitch-purple"></i> سجل التدوينات والتسجيلات
                     </h2>
 
-                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto min-w-0">
                         <select id="logFilterEmp" onchange="renderLogsTable()" class="px-3 py-1.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-glitch-purple">
                             <option value="ALL">جميع الموظفين</option>
                         </select>
@@ -685,7 +705,7 @@
                     </div>
                 </div>
 
-                <div class="overflow-x-auto w-full max-w-full">
+                <div class="table-responsive-wrap">
                     <table class="w-full text-right text-sm">
                         <thead class="bg-gray-100 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 font-bold border-b border-gray-200 dark:border-glitch-darkBorder">
                             <tr>
@@ -714,7 +734,7 @@
                         <p class="text-xs text-gray-500">استعلام شامل للحضور والغياب اليومي والساعات والحركات المالية</p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto min-w-0">
                         <select id="reportEmpSelect" onchange="renderComprehensiveReport()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs font-semibold">
                             <option value="ALL">جميع الموظفين</option>
                         </select>
@@ -732,7 +752,7 @@
                     </div>
                 </div>
 
-                <div id="comprehensiveReportExportArea" class="overflow-x-auto w-full max-w-full">
+                <div id="comprehensiveReportExportArea" class="table-responsive-wrap">
                     <table class="w-full text-right text-sm">
                         <thead class="bg-gray-100 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 font-bold border-b border-gray-200 dark:border-glitch-darkBorder">
                             <tr>
@@ -764,7 +784,7 @@
                         <p class="text-xs text-gray-500">طباعة إيصال راتب وحسابات الموظف متوافق مع طابعات الفواتير الحرارية</p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                    <div class="flex flex-wrap items-center gap-2 w-full md:w-auto min-w-0">
                         <select id="receiptEmpSelect" onchange="generateReceipt()" class="px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs"></select>
                         <input type="date" id="receiptDateFrom" onchange="generateReceipt()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs">
                         <span class="text-xs">إلى</span>
@@ -786,7 +806,7 @@
                 </div>
             </div>
 
-            <div class="flex justify-center my-6 w-full overflow-x-auto px-1">
+            <div class="flex justify-center my-6 w-full max-w-full overflow-x-auto px-1">
                 <div id="receipt-print-area" class="receipt-80mm p-4 shadow-2xl border border-gray-300 rounded-lg bg-white text-black">
                     <div class="text-center py-8 text-gray-400">
                         الرجاء اختيار الموظف والفترة والضغط على "معاينة الفاتورة"
@@ -862,7 +882,7 @@
 
                         <form onsubmit="handleUpdateBrandLogo(event)" class="flex flex-wrap items-center gap-2">
                             <input type="url" id="brandLogoUrlInput" placeholder="https://example.com/brand-logo.png"
-                                class="w-full sm:flex-1 sm:min-w-[180px] px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 text-xs font-semibold focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                                class="w-full sm:flex-1 sm:min-w-[160px] px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 text-xs font-semibold focus:ring-2 focus:ring-glitch-purple focus:outline-none">
                             <button type="submit" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700">
                                 <i class="fa-solid fa-floppy-disk pl-1"></i> حفظ الصورة
                             </button>
@@ -3387,6 +3407,22 @@
                 showToast('تم مسح جميع البيانات بنجاح للبدء من جديد.');
             });
         }
+
+        (function() {
+            function guardViewportOverflow() {
+                try {
+                    var docEl = document.documentElement;
+                    if (docEl.scrollWidth > docEl.clientWidth) {
+                        var main = document.querySelector('main');
+                        if (main) main.style.overflowX = 'clip';
+                    }
+                } catch (e) {}
+            }
+            window.addEventListener('resize', guardViewportOverflow);
+            window.addEventListener('orientationchange', guardViewportOverflow);
+            document.addEventListener('DOMContentLoaded', guardViewportOverflow);
+        })();
+
     </script>
     <script>
         if ("serviceWorker" in navigator) {
